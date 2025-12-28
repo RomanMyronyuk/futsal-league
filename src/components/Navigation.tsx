@@ -447,8 +447,9 @@ export const Navigation: React.FC = () => {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   const { user, isAuthenticated, signIn, signOut, error, clearError } = useAuth();
 
@@ -464,30 +465,35 @@ export const Navigation: React.FC = () => {
   const handleOpenLogin = () => {
     closeMenu();
     setShowLogin(true);
-    setUsername('');
+    setEmail('');
     setPassword('');
     clearError();
   };
 
   const handleCloseLogin = () => {
     setShowLogin(false);
-    setUsername('');
+    setEmail('');
     setPassword('');
     clearError();
   };
 
-  const handleSubmitLogin = (e: React.FormEvent) => {
+  const handleSubmitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = signIn(username, password);
+    setIsSubmitting(true);
+    const success = await signIn(email, password);
+    setIsSubmitting(false);
     if (success) {
       handleCloseLogin();
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     closeMenu();
-    signOut();
+    await signOut();
   };
+  
+  // Extract display name from email (part before @)
+  const displayName = user?.email?.split('@')[0] || 'User';
 
   return (
     <>
@@ -525,8 +531,8 @@ export const Navigation: React.FC = () => {
               {isAuthenticated && user ? (
                 <>
                   <UserInfo>
-                    <UserAvatar>{user.username[0]}</UserAvatar>
-                    <UserName>{user.username}</UserName>
+                    <UserAvatar>{displayName[0].toUpperCase()}</UserAvatar>
+                    <UserName>{displayName}</UserName>
                   </UserInfo>
                   <AuthButton $variant="logout" onClick={handleLogout}>
                     Вийти
@@ -558,14 +564,14 @@ export const Navigation: React.FC = () => {
               {error && <ErrorMessage>{error}</ErrorMessage>}
               
               <FormGroup>
-                <Label>Логін</Label>
+                <Label>Email</Label>
                 <Input
-                  type="text"
-                  value={username}
-                  onChange={e => setUsername(e.target.value)}
-                  placeholder="Введіть логін"
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="Введіть email"
                   autoFocus
-                  autoComplete="username"
+                  autoComplete="email"
                 />
               </FormGroup>
               
@@ -584,8 +590,8 @@ export const Navigation: React.FC = () => {
                 <CancelButton type="button" onClick={handleCloseLogin}>
                   Скасувати
                 </CancelButton>
-                <SubmitButton type="submit" disabled={!username || !password}>
-                  Увійти
+                <SubmitButton type="submit" disabled={!email || !password || isSubmitting}>
+                  {isSubmitting ? 'Вхід...' : 'Увійти'}
                 </SubmitButton>
               </ButtonGroup>
             </LoginForm>

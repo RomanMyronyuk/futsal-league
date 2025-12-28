@@ -1,13 +1,15 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-
-// Hardcoded credentials (можна змінити на свої)
-const VALID_CREDENTIALS = {
-  username: 'admin',
-  password: 'futsal2024',
-};
+import {
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  onAuthStateChanged,
+  User as FirebaseUser,
+} from 'firebase/auth';
+import { auth } from '@/config/firebase';
 
 interface User {
-  username: string;
+  uid: string;
+  email: string | null;
 }
 
 interface AuthContextType {
@@ -17,11 +19,14 @@ interface AuthContextType {
   // Whether user is authenticated
   isAuthenticated: boolean;
   
-  // Sign in with username and password
-  signIn: (username: string, password: string) => boolean;
+  // Loading state while checking auth
+  isLoading: boolean;
+  
+  // Sign in with email and password
+  signIn: (email: string, password: string) => Promise<boolean>;
   
   // Sign out
-  signOut: () => void;
+  signOut: () => Promise<void>;
   
   // Error message if any
   error: string | null;
@@ -32,49 +37,60 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Local storage key for persisting auth
-const AUTH_STORAGE_KEY = 'futsal_auth_user';
-
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Load user from localStorage on mount
+  // Listen to auth state changes
   useEffect(() => {
-    const storedUser = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch {
-        localStorage.removeItem(AUTH_STORAGE_KEY);
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
+      if (firebaseUser) {
+        setUser({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+        });
+      } else {
+        setUser(null);
       }
-    }
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
-  // Sign in with username and password
-  const signIn = (username: string, password: string): boolean => {
+  // Sign in with email and password
+  const signIn = async (email: string, password: string): Promise<boolean> => {
     setError(null);
     
-    // Check credentials
-    if (
-      username === VALID_CREDENTIALS.username && 
-      password === VALID_CREDENTIALS.password
-    ) {
-      const newUser = { username };
-      setUser(newUser);
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(newUser));
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
       return true;
-    } else {
-      setError('Невірний логін або пароль');
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Помилка входу';
+      
+      // Translate common Firebase errors to Ukrainian
+      if (errorMessage.includes('invalid-credential') || errorMessage.includes('wrong-password')) {
+        setError('Невірний email або пароль');
+      } else if (errorMessage.includes('user-not-found')) {
+        setError('Користувача не знайдено');
+      } else if (errorMessage.includes('too-many-requests')) {
+        setError('Забагато спроб. Спробуйте пізніше');
+      } else {
+        setError('Невірний email або пароль');
+      }
       return false;
     }
   };
 
   // Sign out
-  const signOut = () => {
-    setUser(null);
+  const signOut = async () => {
     setError(null);
-    localStorage.removeItem(AUTH_STORAGE_KEY);
+    try {
+      await firebaseSignOut(auth);
+    } catch (err) {
+      console.error('Sign out error:', err);
+    }
   };
 
   // Clear error
@@ -83,6 +99,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const value: AuthContextType = {
     user,
     isAuthenticated: !!user,
+    isLoading,
     signIn,
     signOut,
     error,
