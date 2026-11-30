@@ -15,6 +15,7 @@ import {
 } from '@/components/Scoreboard';
 import { ChevronIcon } from '@/components/Icons';
 import { StandingsTable } from '@/components/StandingsTable';
+import { isPredictable } from '@/lib/predictions';
 import { sortGameDaysChronologically } from '@/lib/stats';
 
 const PAGE = 12;
@@ -69,6 +70,35 @@ const Counters = styled.div`
 
   > span {
     background: ${({ theme }) => theme.colors.background};
+  }
+`;
+
+const PredictBanner = styled(Link)`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-radius: ${({ theme }) => theme.borderRadius.lg};
+  border: 1px dashed ${({ theme }) => theme.colors.text.secondary};
+  color: ${({ theme }) => theme.colors.text.primary};
+  text-decoration: none;
+
+  span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  strong {
+    font-size: 17px;
+  }
+  small {
+    font-size: 14px;
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+
+  &:hover {
+    border-style: solid;
   }
 `;
 
@@ -207,6 +237,8 @@ export const GameDaysList: React.FC = () => {
   const totalMatches = gameDays.reduce((s, d) => s + d.matches.length, 0);
 
   const liveDay = days.find(d => d.liveMatch);
+  // Nearest upcoming/today day that is open for predictions
+  const predictDay = [...days].reverse().find(d => isPredictable(d));
   // Most recent game day that has results: its table is the first thing on the page
   const latestDay = days.find(d => d.matches.length > 0);
   const latestTable = latestDay ? getTeamDayStats(latestDay.id).filter(t => t.matchesPlayed > 0) : [];
@@ -217,6 +249,16 @@ export const GameDaysList: React.FC = () => {
       <Hero>
         <Watermark aria-hidden="true">FUTSAL</Watermark>
         <VisuallyHidden as="h1">Ігрові дні</VisuallyHidden>
+
+        {predictDay && (
+          <PredictBanner to={`/game-day/${predictDay.id}`}>
+            <span>
+              <strong>Прогноз на {fmtDayTitle(predictDay.date)}</strong>
+              <small>Хто виграє день і хто заб'є найбільше · до кінця 3-го матчу</small>
+            </span>
+            <ChevronIcon />
+          </PredictBanner>
+        )}
 
         {latestDay && latestTable.length > 0 && (
           <LatestDay to={`/game-day/${latestDay.id}`} aria-label={`Відкрити ігровий день ${fmtDayTitle(latestDay.date)}`}>

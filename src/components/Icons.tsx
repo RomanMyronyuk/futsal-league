@@ -114,3 +114,10 @@ export const ChevronIcon: React.FC<IconProps> = p => (
     <path d="M9 5l7 7-7 7" />
   </Svg>
 );
+
+export const CrystalIcon: React.FC<IconProps> = p => (
+  <Svg {...p}>
+    <circle cx="12" cy="10" r="6" />
+    <path d="M7 20h10M9 16.5l-1 3.5M15 16.5l1 3.5M10 8a2.5 2.5 0 0 1 2-2" />
+  </Svg>
+);

@@ -7,7 +7,7 @@ import {
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, deleteField, doc, getDoc, getDocs, collection, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, deleteField, doc, getDoc, getDocs, collection, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -120,5 +120,59 @@ describe('roles', () => {
     await assertSucceeds(getDoc(doc(as(PLAYER), 'admins', PLAYER)));
     await assertFails(getDoc(doc(as(PLAYER), 'admins', ADMIN)));
     await assertFails(getDoc(doc(as(null), 'admins', ADMIN)));
+  });
+});
+
+describe('predictions', () => {
+  const LINKED = 'linked-uid';
+  const OTHER_LINKED = 'linked-2-uid';
+  const m = (i: number) => ({ id: `m${i}`, team1Id: 'A', team2Id: 'B', score1: 1, score2: 0, goals: [], timestamp: i });
+  const pick = (playerId: string) => ({ playerId, winnerTeamId: 'A', topScorerId: 'p1', updatedAt: serverTimestamp() });
+  const setMatches = (n: number) =>
+    env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), 'gameDays', 'd1'), { matches: Array.from({ length: n }, (_, i) => m(i)) }));
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'users', LINKED), { email: 'linked-uid@test.dev', displayName: 'L', createdAt: 1, playerId: 'p1' });
+      await setDoc(doc(db, 'users', OTHER_LINKED), { email: 'linked-2-uid@test.dev', displayName: 'L2', createdAt: 1, playerId: 'p2' });
+    });
+  });
+
+  it('a linked user can predict and change it while fewer than 3 matches are played', async () => {
+    const ref = doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED);
+    await assertSucceeds(setDoc(ref, pick('p1')));
+    await setMatches(2);
+    await assertSucceeds(setDoc(ref, { ...pick('p1'), winnerTeamId: 'B' }));
+  });
+
+  it('closes once the 3rd match is recorded', async () => {
+    await setMatches(3);
+    await assertFails(setDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED), pick('p1')));
+  });
+
+  it('only users linked to a player, only their own doc, only as their own player', async () => {
+    await assertFails(setDoc(doc(as(PLAYER), 'gameDays', 'd1', 'predictions', PLAYER), pick('p1'))); // not linked
+    await assertFails(setDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', OTHER_LINKED), pick('p2'))); // someone else's doc
+    await assertFails(setDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED), pick('p2'))); // posing as another player
+    await assertFails(setDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED), { ...pick('p1'), updatedAt: 5 })); // fake time
+    await assertFails(setDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED), { ...pick('p1'), points: 99 })); // extra field
+  });
+
+  it('picks of others are hidden until the window closes', async () => {
+    await setDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED), pick('p1'));
+    await assertSucceeds(getDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED)));
+    await assertFails(getDoc(doc(as(OTHER_LINKED), 'gameDays', 'd1', 'predictions', LINKED)));
+    await assertFails(getDocs(collection(as(null), 'gameDays', 'd1', 'predictions')));
+    await setMatches(3);
+    await assertSucceeds(getDocs(collection(as(null), 'gameDays', 'd1', 'predictions')));
+    await assertSucceeds(getDoc(doc(as(OTHER_LINKED), 'gameDays', 'd1', 'predictions', LINKED)));
+  });
+
+  it('admin can remove a prediction', async () => {
+    await setDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED), pick('p1'));
+    await setMatches(3);
+    await assertFails(deleteDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED)));
+    await assertSucceeds(deleteDoc(doc(as(ADMIN), 'gameDays', 'd1', 'predictions', LINKED)));
   });
 });

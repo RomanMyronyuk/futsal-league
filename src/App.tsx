@@ -17,6 +17,7 @@ import { PlayerProfilePage } from '@/pages/PlayerProfilePage';
 import { AdminPage } from '@/pages/AdminPage';
 import { RecordsPage } from '@/pages/RecordsPage';
 import { LivePage } from '@/pages/LivePage';
+import { PredictionsPage } from '@/pages/PredictionsPage';
 import styled, { keyframes } from 'styled-components';
 
 const breathe = keyframes`
@@ -123,6 +124,7 @@ const AppContent: React.FC = () => {
         <Route path="/chemistry" element={<Navigate to="/duos" replace />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/records" element={<RecordsPage />} />
+        <Route path="/predictions" element={<PredictionsPage />} />
       </Routes>
       </Main>
       <Footer>

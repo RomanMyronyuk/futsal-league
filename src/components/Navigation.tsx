@@ -8,6 +8,7 @@ import {
   BibIcon,
   CalendarIcon,
   CloseIcon,
+  CrystalIcon,
   DownloadIcon,
   DuoIcon,
   LogoutIcon,
@@ -544,10 +545,11 @@ export const Navigation: React.FC = () => {
     { path: '/stats', label: 'Статистика' },
     { path: '/duos', label: 'Дуети' },
     { path: '/records', label: 'Рекорди' },
+    { path: '/predictions', label: 'Прогнози' },
     ...(isAdmin ? [{ path: '/admin', label: 'Адмін' }] : []),
   ];
 
-  const moreActive = ['/teams', '/duos', '/admin'].some(p => location.pathname.startsWith(p));
+  const moreActive = ['/teams', '/duos', '/predictions', '/admin'].some(p => location.pathname.startsWith(p));
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
@@ -677,6 +679,9 @@ export const Navigation: React.FC = () => {
             </MenuItem>
             <MenuItem to="/duos">
               <DuoIcon /> Дуети
+            </MenuItem>
+            <MenuItem to="/predictions">
+              <CrystalIcon /> Прогнози
             </MenuItem>
             {isAdmin && (
               <MenuItem to="/admin">

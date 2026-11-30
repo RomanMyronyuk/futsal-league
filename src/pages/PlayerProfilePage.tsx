@@ -21,6 +21,8 @@ import { computeDayPlayerStats, getAppearances, sortGameDaysChronologically } fr
 import { getPlayerAchievements } from '@/lib/achievements';
 import { getPartners, getRivals, PairView, Record3, winRate } from '@/lib/chemistry';
 import { ELO_START } from '@/lib/elo';
+import { computeLeaderboard } from '@/lib/predictions';
+import { useAllPredictions } from '@/hooks/usePredictions';
 
 const MIN_PAIR_MATCHES = 3;
 
@@ -215,6 +217,11 @@ export const PlayerProfilePage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { players, teams, gameDays, elo, chemistry, achievementEvents, getPlayerStats } = useApp();
+  const { byDay: predictionsByDay } = useAllPredictions(gameDays);
+  const forecaster = useMemo(
+    () => computeLeaderboard(gameDays, predictionsByDay, teams).find(r => r.playerId === id),
+    [gameDays, predictionsByDay, teams, id]
+  );
 
   const player = players.find(p => p.id === id);
   const stats = getPlayerStats().find(s => s.playerId === id);
@@ -324,6 +331,12 @@ export const PlayerProfilePage: React.FC = () => {
             <Tile><div className="value">{stats.totalMatches}</div><div className="label">Матчів</div></Tile>
             <Tile><div className="value">{stats.totalGoals}</div><div className="label">Голів</div></Tile>
             <Tile><div className="value">{stats.totalAssists}</div><div className="label">Асистів</div></Tile>
+            {forecaster && (
+              <Tile title={`${forecaster.winnerHits} з ${forecaster.predictions} переможців вгадано`}>
+                <div className="value">{forecaster.points}</div>
+                <div className="label">Очок за прогнози</div>
+              </Tile>
+            )}
             <Tile><div className="value">{stats.goalContributions}</div><div className="label">Гол+пас</div></Tile>
             <Tile><div className="value">{stats.winRate}%</div><div className="label">Перемог</div></Tile>
             <Tile><div className="value">{stats.pointsPerMatch.toFixed(2)}</div><div className="label">Очок/матч</div></Tile>

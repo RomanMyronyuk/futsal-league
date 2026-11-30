@@ -25,6 +25,8 @@ import { analyzeLineups, isLineupComplete } from '@/lib/lineups';
 import { ShareCard } from '@/components/ShareCard';
 import { fmtDayTitle, fmtDaySub, MatchList, MatchRow } from '@/components/Scoreboard';
 import { StandingsTable } from '@/components/StandingsTable';
+import { DayPredictions, PredictionCard } from '@/components/Predictions';
+import { isPredictable } from '@/lib/predictions';
 import { shareNodeAsImage } from '@/lib/share';
 import { newId } from '@/lib/id';
 
@@ -662,6 +664,9 @@ export const GameDayView: React.FC = () => {
         </LiveBanner>
       )}
 
+      {/* Prediction while the window is open (until the 3rd match) */}
+      {isPredictable(gameDay) && <PredictionCard day={gameDay} teams={teams} players={players} />}
+
       {/* Standings: compact, fits a phone without horizontal scroll */}
       <StandingsCard>
         {stats.length === 0 ? (
@@ -974,6 +979,9 @@ export const GameDayView: React.FC = () => {
           </AchievementChips>
         </Card>
       )}
+
+      {/* Everybody's predictions once the window has closed */}
+      <DayPredictions day={gameDay} teams={teams} players={players} />
 
       {/* Line-up completeness */}
       {lineupReport.matches > 0 && !isLineupComplete(lineupReport) && (
