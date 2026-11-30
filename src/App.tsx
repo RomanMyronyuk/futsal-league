@@ -11,6 +11,11 @@ import { GameDayView } from '@/pages/GameDayView';
 import { PlayersPage } from '@/pages/PlayersPage';
 import { TeamsPage } from '@/pages/TeamsPage';
 import { PlayerStatsPage } from '@/pages/PlayerStatsPage';
+import { ChemistryPage } from '@/pages/ChemistryPage';
+import { PlayerProfilePage } from '@/pages/PlayerProfilePage';
+import { AdminPage } from '@/pages/AdminPage';
+import { RecordsPage } from '@/pages/RecordsPage';
+import { LivePage } from '@/pages/LivePage';
 import styled, { keyframes } from 'styled-components';
 
 // Loading animation
@@ -134,17 +139,25 @@ const AppContent: React.FC = () => {
           <Route path="/game-day/new" element={<CreateGameDay />} />
           <Route path="/game-day/:id" element={<GameDayView />} />
           <Route path="/game-day/:id/edit" element={<CreateGameDay />} />
+          <Route path="/game-day/:id/live" element={<LivePage />} />
           <Route path="/players" element={<PlayersPage />} />
+          <Route path="/players/:id" element={<PlayerProfilePage />} />
           <Route path="/teams" element={<TeamsPage />} />
           <Route path="/stats" element={<PlayerStatsPage />} />
+          <Route path="/chemistry" element={<ChemistryPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/records" element={<RecordsPage />} />
         </Routes>
       </BrowserRouter>
 
       {/* Connection status badge */}
-      <ConnectionStatus $connected={isFirebaseConnected}>
+      <ConnectionStatus
+        $connected={isFirebaseConnected}
+        title={isFirebaseConnected ? 'Дані синхронізовано' : 'Немає зʼєднання: зміни збережуться і синхронізуються пізніше'}
+      >
         <StatusDot $connected={isFirebaseConnected} />
-        <StatusIcon>{isFirebaseConnected ? '☁️' : '💾'}</StatusIcon>
-        {isFirebaseConnected ? 'Firebase' : 'Локально'}
+        <StatusIcon>{isFirebaseConnected ? '☁️' : '📴'}</StatusIcon>
+        {isFirebaseConnected ? 'Онлайн' : 'Офлайн'}
       </ConnectionStatus>
     </>
   );

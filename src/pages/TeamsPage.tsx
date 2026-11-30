@@ -156,7 +156,7 @@ const PRESET_COLORS = [
 
 export const TeamsPage: React.FC = () => {
   const { teams, addTeam, updateTeam, deleteTeam } = useApp();
-  const { isAuthenticated } = useAuth();
+  const { isAdmin } = useAuth();
   const [showAdd, setShowAdd] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
   const [newTeamColor, setNewTeamColor] = useState('#3b82f6');
@@ -207,7 +207,7 @@ export const TeamsPage: React.FC = () => {
           <Title style={{ margin: 0 }}>Команди</Title>
           <TeamCount>{teams.length}</TeamCount>
         </div>
-        {isAuthenticated && (
+        {isAdmin && (
           <Button onClick={() => setShowAdd(!showAdd)}>
             {showAdd ? 'Скасувати' : '+ Додати команду'}
           </Button>
@@ -273,7 +273,7 @@ export const TeamsPage: React.FC = () => {
                 <tr>
                   <Th style={{ width: '50px' }}>#</Th>
                   <Th>Команда</Th>
-                  {isAuthenticated && <Th style={{ width: '150px', textAlign: 'right' }}>Дії</Th>}
+                  {isAdmin && <Th style={{ width: '150px', textAlign: 'right' }}>Дії</Th>}
                 </tr>
               </thead>
               <tbody>
@@ -302,7 +302,7 @@ export const TeamsPage: React.FC = () => {
                         <TeamBadge $color={team.color}>{team.name}</TeamBadge>
                       )}
                     </Td>
-                    {isAuthenticated && (
+                    {isAdmin && (
                       <Td style={{ textAlign: 'right' }}>
                         <ButtonGroup style={{ justifyContent: 'flex-end' }}>
                           {editingId === team.id ? (

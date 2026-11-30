@@ -1,5 +1,7 @@
+/// <reference types="vitest" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 import fs from 'fs';
 
@@ -19,12 +21,56 @@ const copy404Plugin = () => ({
 });
 
 export default defineConfig({
-  plugins: [react(), copy404Plugin()],
+  plugins: [
+    react(),
+    copy404Plugin(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'favicon-32.png'],
+      manifest: {
+        name: 'Futsal League',
+        short_name: 'Futsal',
+        description: 'Турнірна таблиця, статистика та рейтинг футзальної ліги',
+        lang: 'uk',
+        theme_color: '#0f1419',
+        background_color: '#0f1419',
+        display: 'standalone',
+        start_url: '/futsal-league/',
+        scope: '/futsal-league/',
+        icons: [
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        navigateFallback: '/futsal-league/index.html',
+        // Firestore traffic is handled by its own offline cache, never by the service worker
+        navigateFallbackDenylist: [/^\/__/],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts',
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
+    }),
+  ],
   base: '/futsal-league/',
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
+  },
+  test: {
+    include: ['src/**/*.test.ts'],
   },
 });
 

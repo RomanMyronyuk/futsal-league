@@ -293,7 +293,7 @@ interface MatchWithGameDay extends Match {
 
 export const GameDaysList: React.FC = () => {
   const { gameDays, teams, deleteGameDay } = useApp();
-  const { isAuthenticated } = useAuth();
+  const { isAdmin } = useAuth();
   const navigate = useNavigate();
 
   // Sort game days by date, newest first
@@ -346,7 +346,7 @@ export const GameDaysList: React.FC = () => {
     <Container>
       <PageHeader>
         <Title style={{ margin: 0 }}>Ігрові дні</Title>
-        {isAuthenticated && (
+        {isAdmin && (
           <Button onClick={() => navigate('/game-day/new')}>
             + Створити
           </Button>
@@ -395,11 +395,11 @@ export const GameDaysList: React.FC = () => {
             <HeroIcon>⚽</HeroIcon>
             <h2>Ласкаво просимо!</h2>
             <p>
-              {isAuthenticated 
+              {isAdmin 
                 ? 'Ще немає ігрових днів. Створіть перший ігровий день, щоб почати відстежувати матчі та статистику.'
                 : 'Ще немає ігрових днів. Увійдіть, щоб створювати та редагувати дані.'}
             </p>
-            {isAuthenticated && (
+            {isAdmin && (
               <Button onClick={() => navigate('/game-day/new')} $size="lg">
                 + Створити перший ігровий день
               </Button>
@@ -441,7 +441,7 @@ export const GameDaysList: React.FC = () => {
                 </StatItem>
               </GameDayStats>
               
-            {isAuthenticated && (
+            {isAdmin && (
               <CardActions>
                 <ButtonGroup>
                   <Button

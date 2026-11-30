@@ -1,0 +1,109 @@
+rules_version = '2';
+
+// Futsal League — Firestore security rules.
+//
+// Everyone (including guests) can READ league data.
+// Only admins can WRITE league data. An admin is a signed-in user whose uid has a
+// document in `admins`. Being merely signed in is NOT enough: the web API key is
+// public, so anyone can create an account.
+//
+// Players can register (users/{uid}) and edit their own display name. Admins can
+// link a user to a player and grant/revoke admin rights from the app.
+// The very first admin is created manually in the Firebase Console (admins/{uid}).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function validName(name) {
+      return name is string && name.size() > 0 && name.size() <= 60;
+    }
+
+    // --- Roles -------------------------------------------------------------
+    // Admins can grant admin rights to others and revoke them, but never their own
+    // (so the league can't be left without an admin by accident).
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['email', 'grantedBy', 'grantedAt'])
+        && request.resource.data.grantedBy == request.auth.uid;
+      allow delete: if isAdmin() && request.auth.uid != uid;
+      allow update: if false;
+    }
+
+    // --- Accounts ----------------------------------------------------------
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      // Registration: only your own profile, no self-linking to a player
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'createdAt'])
+        && validName(request.resource.data.displayName)
+        && request.resource.data.email == request.auth.token.get('email', null)
+        && request.resource.data.createdAt is int;
+
+      // Owner may rename themselves; admin may rename and (un)link a player
+      allow update: if (
+          isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          && validName(request.resource.data.displayName)
+        ) || (
+          isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'playerId'])
+          && validName(request.resource.data.displayName)
+          && (!('playerId' in request.resource.data) || request.resource.data.playerId is string)
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // --- League data ---------------------------------------------------------
+    match /teams/{teamId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /players/{playerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /seasons/{seasonId} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'startDate', 'endDate'])
+        && validName(request.resource.data.name)
+        && request.resource.data.startDate is string
+        && request.resource.data.endDate is string
+        && request.resource.data.startDate <= request.resource.data.endDate;
+      allow delete: if isAdmin();
+    }
+
+    match /gameDays/{gameDayId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /{document=**} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

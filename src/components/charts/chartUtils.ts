@@ -1,0 +1,47 @@
+import { useEffect, useRef, useState } from 'react';
+
+/** Validated against the dark surface (#1c2632) with the dataviz palette validator. */
+export const CHART_COLORS = {
+  line: '#22c55e',
+  goals: '#16a34a',
+  assists: '#3b82f6',
+  grid: '#2d3d4f',
+  axisText: '#94a3b8',
+  surface: '#1c2632',
+};
+
+/** Tracks the rendered width of a container so SVG charts stay crisp at any size. */
+export const useContainerWidth = <T extends HTMLElement>(fallback = 600) => {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    if (!ref.current) return;
+    const el = ref.current;
+    setWidth(el.clientWidth || fallback);
+    const observer = new ResizeObserver(entries => {
+      const w = entries[0]?.contentRect.width;
+      if (w) setWidth(w);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fallback]);
+  return { ref, width };
+};
+
+/** Clean, rounded axis ticks covering [min, max]. */
+export const niceTicks = (min: number, max: number, count = 4): number[] => {
+  if (min === max) {
+    min -= 1;
+    max += 1;
+  }
+  const rawStep = (max - min) / count;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const step = [1, 2, 5, 10].map(m => m * magnitude).find(s => s >= rawStep) ?? rawStep;
+  const ticks: number[] = [];
+  for (let v = Math.floor(min / step) * step; v <= max + 1e-9; v += step) ticks.push(Math.round(v));
+  if (ticks[ticks.length - 1] < max) ticks.push(ticks[ticks.length - 1] + step);
+  return ticks;
+};
+
+export const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' });

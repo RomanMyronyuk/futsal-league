@@ -1,5 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { PlayerLink } from '@/components/PlayerLink';
+import { SeasonSelector } from '@/components/SeasonSelector';
+import { AwardsCard } from '@/components/AwardsCard';
+import { useSeasonData } from '@/hooks/useSeasonData';
+import { computeAwards } from '@/lib/seasons';
 import {
   Container,
   Title,
@@ -254,12 +259,18 @@ const CoefficientBadge = styled.span<{ $value: number }>`
   }};
 `;
 
-type ViewMode = 'goals' | 'results' | 'coefficients';
+type ViewMode = 'rating' | 'goals' | 'results' | 'coefficients';
 
 export const PlayerStatsPage: React.FC = () => {
-  const { getPlayerStats, teams } = useApp();
-  const playerStats = getPlayerStats();
-  const [viewMode, setViewMode] = useState<ViewMode>('goals');
+  const { teams, players } = useApp();
+  const { season, gameDays: seasonGameDays, playerStats, elo, careerElo, chemistry } = useSeasonData();
+  const awards = useMemo(
+    () => computeAwards(seasonGameDays, playerStats, chemistry, careerElo),
+    [seasonGameDays, playerStats, chemistry, careerElo]
+  );
+  const playerName = (id: string) => players.find(p => p.id === id)?.name ?? '?';
+  const [viewMode, setViewMode] = useState<ViewMode>('rating');
+  const ratingOf = (playerId: string) => elo.ratings[playerId];
 
   // Get team name by ID
   const getTeamName = (teamId: string) =>
@@ -274,6 +285,14 @@ export const PlayerStatsPage: React.FC = () => {
     stat => stat.totalMatches > 0 || stat.totalGoals > 0
   );
 
+  // Rating tab is ordered by Elo, the others keep the default (goals) order
+  const rows =
+    viewMode === 'rating'
+      ? [...activePlayerStats].sort(
+          (a, b) => (ratingOf(b.playerId)?.rating ?? 0) - (ratingOf(a.playerId)?.rating ?? 0)
+        )
+      : activePlayerStats;
+
   // Get initials for avatar
   const getInitials = (name: string) => {
     return name
@@ -285,6 +304,7 @@ export const PlayerStatsPage: React.FC = () => {
 
   // Calculate totals
   const totalGoals = activePlayerStats.reduce((sum, stat) => sum + stat.totalGoals, 0);
+  const totalAssists = activePlayerStats.reduce((sum, stat) => sum + stat.totalAssists, 0);
   const totalMatches = activePlayerStats.reduce((sum, stat) => sum + stat.totalMatches, 0);
   const totalPlayers = activePlayerStats.length;
   const avgWinRate = activePlayerStats.length > 0 
@@ -296,7 +316,14 @@ export const PlayerStatsPage: React.FC = () => {
     <Container>
       <PageHeader>
         <Title style={{ margin: 0 }}>Статистика гравців</Title>
+        <SeasonSelector />
       </PageHeader>
+
+      <AwardsCard
+        awards={awards}
+        title={season ? `🏆 Нагороди сезону «${season.name}»` : '🏆 Нагороди за весь час'}
+        playerName={playerName}
+      />
 
       {/* Summary stats cards */}
       {activePlayerStats.length > 0 && (
@@ -305,6 +332,11 @@ export const PlayerStatsPage: React.FC = () => {
             <div className="stat-icon">⚽</div>
             <div className="stat-value">{totalGoals}</div>
             <div className="stat-label">Голів</div>
+          </StatCard>
+          <StatCard>
+            <div className="stat-icon">🅰️</div>
+            <div className="stat-value">{totalAssists}</div>
+            <div className="stat-label">Асистів</div>
           </StatCard>
           <StatCard>
             <div className="stat-icon">🏆</div>
@@ -332,6 +364,9 @@ export const PlayerStatsPage: React.FC = () => {
       <Card>
         {/* View mode tabs */}
         <ViewTabs>
+          <ViewTab $active={viewMode === 'rating'} onClick={() => setViewMode('rating')}>
+            ⭐ Рейтинг
+          </ViewTab>
           <ViewTab $active={viewMode === 'goals'} onClick={() => setViewMode('goals')}>
             ⚽ Голи
           </ViewTab>
@@ -356,10 +391,22 @@ export const PlayerStatsPage: React.FC = () => {
                   <Th style={{ width: '50px' }}>#</Th>
                   <Th>Гравець</Th>
                   
+                  {/* Rating view columns */}
+                  {viewMode === 'rating' && (
+                    <>
+                      <Th style={{ textAlign: 'center' }} title="Рейтинг Elo: росте за перемоги, падає за поразки. Перемога над сильнішими дає більше.">⭐ Рейтинг</Th>
+                      <Th style={{ textAlign: 'center' }} title="Зміна за останній ігровий день гравця">Зміна</Th>
+                      <Th style={{ textAlign: 'center' }}>Пік</Th>
+                      <Th style={{ textAlign: 'center' }}>Ігор</Th>
+                    </>
+                  )}
+
                   {/* Goals view columns */}
                   {viewMode === 'goals' && (
                     <>
                       <Th style={{ textAlign: 'center' }}>⚽ Голи</Th>
+                      <Th style={{ textAlign: 'center' }}>🅰️ Асисти</Th>
+                      <Th style={{ textAlign: 'center' }} title="Голи + асисти">Г+П</Th>
                       <Th style={{ textAlign: 'center' }}>Ігор</Th>
                       <Th style={{ textAlign: 'center' }}>Голів/гра</Th>
                       <Th>По командах</Th>
@@ -388,7 +435,7 @@ export const PlayerStatsPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {activePlayerStats.map((stat, index) => (
+                {rows.map((stat, index) => (
                   <Tr key={stat.playerId}>
                     <Td>
                       <RankBadge $rank={index + 1}>{index + 1}</RankBadge>
@@ -399,7 +446,7 @@ export const PlayerStatsPage: React.FC = () => {
                           {getInitials(stat.playerName)}
                         </PlayerAvatar>
                         <div>
-                          <PlayerName>{stat.playerName}</PlayerName>
+                          <PlayerName><PlayerLink playerId={stat.playerId}>{stat.playerName}</PlayerLink></PlayerName>
                           <div style={{ fontSize: '12px', color: '#64748b' }}>
                             {stat.gameDaysPlayed} днів
                           </div>
@@ -407,6 +454,45 @@ export const PlayerStatsPage: React.FC = () => {
                       </PlayerCell>
                     </Td>
                     
+                    {/* Rating view data */}
+                    {viewMode === 'rating' && (() => {
+                      const r = ratingOf(stat.playerId);
+                      if (!r) {
+                        return (
+                          <>
+                            <Td style={{ textAlign: 'center' }}><NoDataPlaceholder>—</NoDataPlaceholder></Td>
+                            <Td /><Td /><Td style={{ textAlign: 'center' }}>{stat.totalMatches}</Td>
+                          </>
+                        );
+                      }
+                      return (
+                        <>
+                          <Td style={{ textAlign: 'center' }}>
+                            <StatNumber $variant="goals">{r.rating}</StatNumber>
+                            {r.provisional && (
+                              <div style={{ fontSize: '11px', color: '#64748b' }} title="Мало матчів, рейтинг ще калібрується">
+                                калібрування
+                              </div>
+                            )}
+                          </Td>
+                          <Td style={{ textAlign: 'center' }}>
+                            <StatNumber
+                              $size="sm"
+                              $variant={r.lastChange > 0 ? 'wins' : r.lastChange < 0 ? 'losses' : 'default'}
+                            >
+                              {r.lastChange > 0 ? `▲ ${r.lastChange}` : r.lastChange < 0 ? `▼ ${-r.lastChange}` : '—'}
+                            </StatNumber>
+                          </Td>
+                          <Td style={{ textAlign: 'center' }}>
+                            <StatNumber $size="sm">{r.peak}</StatNumber>
+                          </Td>
+                          <Td style={{ textAlign: 'center' }}>
+                            <StatNumber $variant="matches" $size="sm">{stat.totalMatches}</StatNumber>
+                          </Td>
+                        </>
+                      );
+                    })()}
+
                     {/* Goals view data */}
                     {viewMode === 'goals' && (
                       <>
@@ -414,6 +500,12 @@ export const PlayerStatsPage: React.FC = () => {
                           <StatNumber $variant="goals">
                             {stat.totalGoals}
                           </StatNumber>
+                        </Td>
+                        <Td style={{ textAlign: 'center' }}>
+                          <StatNumber>{stat.totalAssists}</StatNumber>
+                        </Td>
+                        <Td style={{ textAlign: 'center' }}>
+                          <StatNumber $variant="wins">{stat.goalContributions}</StatNumber>
                         </Td>
                         <Td style={{ textAlign: 'center' }}>
                           <StatNumber $variant="matches">
