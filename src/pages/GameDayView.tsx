@@ -26,6 +26,7 @@ import styled, { keyframes } from 'styled-components';
 import { Goal, Match, Player } from '@/types';
 import { computeDayPlayerStats, getPlayerTeamAtTime, suggestMvp } from '@/lib/stats';
 import { ACHIEVEMENTS } from '@/lib/achievements';
+import { analyzeLineups, isLineupComplete } from '@/lib/lineups';
 import { ShareCard } from '@/components/ShareCard';
 import { shareNodeAsImage } from '@/lib/share';
 import { newId } from '@/lib/id';
@@ -204,6 +205,28 @@ const AssistMark = styled.span`
 const GoalAssist = styled.span`
   color: ${({ theme }) => theme.colors.text.secondary};
   font-weight: 400;
+`;
+
+const LineupAlert = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 14px 18px;
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  border-radius: ${({ theme }) => theme.borderRadius.lg};
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.08);
+  font-size: 14px;
+
+  > div {
+    flex: 1;
+    min-width: 240px;
+  }
+  span {
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
 `;
 
 const MvpRow = styled.div`
@@ -650,6 +673,8 @@ export const GameDayView: React.FC = () => {
   const mvpStats = gameDay.mvpPlayerId ? dayStatsById.get(gameDay.mvpPlayerId) : undefined;
   const handleMvpChange = (playerId: string) => updateGameDay(gameDay.id, { mvpPlayerId: playerId });
 
+  const lineupReport = analyzeLineups(gameDay);
+
   // Achievements earned on this game day
   const dayAchievements = achievementEvents.filter(e => e.gameDayId === gameDay.id);
 
@@ -696,6 +721,33 @@ export const GameDayView: React.FC = () => {
           </Button>
         </HeaderActions>
       </PageHeader>
+
+      {/* Line-up completeness */}
+      {lineupReport.matches > 0 && !isLineupComplete(lineupReport) && (
+        <LineupAlert role="status">
+          <div>
+            <strong>⚠️ Неповний склад.</strong>{' '}
+            {lineupReport.incompleteMatches > 0 && (
+              <>
+                У {lineupReport.incompleteMatches} з {lineupReport.matches} матчів не записано жодного гравця{' '}
+                {lineupReport.missingTeamIds.map(id => `«${getTeamName(id)}»`).join(', ')}.{' '}
+              </>
+            )}
+            {lineupReport.thinTeams.length > 0 && (
+              <>
+                Мало гравців у{' '}
+                {lineupReport.thinTeams.map(t => `«${getTeamName(t.teamId)}» (${t.players})`).join(', ')}.{' '}
+              </>
+            )}
+            <span>Рейтинг і хімія цього дня рахуються наближено.</span>
+          </div>
+          {isAdmin && (
+            <Button $size="sm" onClick={() => navigate(`/game-day/${gameDay.id}/edit`)}>
+              ✏️ Доповнити склад
+            </Button>
+          )}
+        </LineupAlert>
+      )}
 
       {/* Standings Table */}
       <Card>

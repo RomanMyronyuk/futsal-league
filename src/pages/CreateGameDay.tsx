@@ -19,6 +19,7 @@ import styled, { keyframes } from 'styled-components';
 import { balanceTeams } from '@/lib/balance';
 import { ELO_START } from '@/lib/elo';
 import { leagueWinRate } from '@/lib/stats';
+import { findPreviousLineup, MIN_TEAM_PLAYERS } from '@/lib/lineups';
 
 // Animation for player cards
 const slideIn = keyframes`
@@ -127,6 +128,23 @@ const ProgressBar = styled.div<{ $percentage: number }>`
 `;
 
 // Form card
+const LineupWarning = styled.div`
+  margin-top: ${({ theme }) => theme.spacing.lg};
+  padding: 12px 16px;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.08);
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.text.primary};
+
+  ul {
+    margin: 6px 0 6px 18px;
+  }
+  span {
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+`;
+
 const BalancerCard = styled.div`
   background: ${({ theme }) => theme.colors.backgroundSecondary};
   border: 1px dashed ${({ theme }) => theme.colors.primary};
@@ -179,7 +197,7 @@ const FormCard = styled(Card)`
 
 export const CreateGameDay: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { players, teams, addGameDay, updateGameDay, getGameDay, elo, chemistry, getPlayerStats } = useApp();
+  const { players, teams, gameDays, addGameDay, updateGameDay, getGameDay, elo, chemistry, getPlayerStats } = useApp();
   const { isAdmin, isLoading: isAuthLoading } = useAuth();
   const navigate = useNavigate();
 
@@ -337,6 +355,39 @@ export const CreateGameDay: React.FC = () => {
   };
 
   // Group players by team for display
+  // "Same as last time": copy the most recent recorded line-up
+  const previousDay = findPreviousLineup(gameDays, id);
+  const handleCopyPrevious = () => {
+    if (!previousDay) return;
+    if (
+      playerAssignments.length > 0 &&
+      !window.confirm(`Замінити поточний склад складом з «${previousDay.name}»?`)
+    )
+      return;
+    const known = new Set(players.map(p => p.id));
+    const copied = previousDay.playerTeamAssignments
+      .filter(pa => known.has(pa.playerId))
+      // start from the team each player began that day with (before transfers)
+      .map(pa => ({ playerId: pa.playerId, teamId: pa.transfers?.length ? pa.transfers[0].fromTeamId : pa.teamId }));
+    setPlayerAssignments(copied);
+    setPresent(new Set(copied.map(pa => pa.playerId)));
+  };
+
+  // Warn about line-ups that would make ratings/chemistry inaccurate
+  const teamSizes = teams.map(t => ({ team: t, size: playerAssignments.filter(pa => pa.teamId === t.id).length }));
+  const usedTeams = teamSizes.filter(t => t.size > 0);
+  const lineupWarnings =
+    playerAssignments.length === 0
+      ? []
+      : [
+          ...teamSizes
+            .filter(t => t.size === 0 && usedTeams.length >= 2)
+            .map(t => `«${t.team.name}» без гравців — якщо ця команда гратиме, додайте її склад`),
+          ...teamSizes
+            .filter(t => t.size > 0 && t.size < MIN_TEAM_PLAYERS)
+            .map(t => `У «${t.team.name}» лише ${t.size} ${t.size === 1 ? 'гравець' : 'гравці'}`),
+        ];
+
   const playersByTeam = teams.map(team => ({
     team,
     players: playerAssignments
@@ -388,13 +439,21 @@ export const CreateGameDay: React.FC = () => {
                 </InfoText>
                 <ProgressBar $percentage={assignmentPercentage} />
               </div>
-              <Button 
-                type="button" 
-                onClick={handleAddPlayer}
-                disabled={availablePlayersCount === 0}
-              >
-                + Додати гравця
-              </Button>
+              <ButtonGroup>
+                {previousDay && (
+                  <Button
+                    type="button"
+                    $variant="secondary"
+                    onClick={handleCopyPrevious}
+                    title={`Скопіювати склад з «${previousDay.name}»`}
+                  >
+                    ↺ Як минулого разу
+                  </Button>
+                )}
+                <Button type="button" onClick={handleAddPlayer} disabled={availablePlayersCount === 0}>
+                  + Додати гравця
+                </Button>
+              </ButtonGroup>
             </MobileStack>
           </FormGroup>
 
@@ -522,6 +581,18 @@ export const CreateGameDay: React.FC = () => {
               )}
             </TeamSection>
           ))}
+
+          {lineupWarnings.length > 0 && (
+            <LineupWarning role="status">
+              <strong>⚠️ Неповний склад</strong>
+              <ul>
+                {lineupWarnings.map(w => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+              <span>Рейтинг і хімія рахуються лише для записаних гравців, тому вносьте всіх, хто грав.</span>
+            </LineupWarning>
+          )}
 
           <ButtonGroup style={{ marginTop: '32px', paddingTop: '24px', borderTop: '1px solid var(--border, #2d3d4f)' }}>
             <Button type="submit">

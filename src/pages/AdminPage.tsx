@@ -27,6 +27,7 @@ import {
 } from '@/components/UI';
 import { Season, UserProfile } from '@/types';
 import { filterBySeason } from '@/lib/seasons';
+import { findIncompleteDays } from '@/lib/lineups';
 
 const Tabs = styled.div`
   display: flex;
@@ -69,7 +70,7 @@ const Muted = styled.div`
   color: ${({ theme }) => theme.colors.text.secondary};
 `;
 
-type AdminTab = 'users' | 'seasons';
+type AdminTab = 'users' | 'seasons' | 'lineups';
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -383,6 +384,80 @@ const SeasonsTab: React.FC = () => {
   );
 };
 
+// ---------------------------------------------------------------------------
+// Line-up completeness
+// ---------------------------------------------------------------------------
+const LineupsTab: React.FC = () => {
+  const { gameDays, teams } = useApp();
+  const navigate = useNavigate();
+  const incomplete = findIncompleteDays(gameDays);
+  const played = gameDays.filter(d => d.matches.length > 0);
+  const totalMatches = played.reduce((s, d) => s + d.matches.length, 0);
+  const badMatches = incomplete.reduce((s, d) => s + d.report.incompleteMatches, 0);
+  const teamName = (id: string) => teams.find(t => t.id === id)?.name ?? '?';
+
+  return (
+    <Card>
+      <Subtitle>📋 Неповні склади</Subtitle>
+      <Hint>
+        Рейтинг і хімія рахуються лише для записаних гравців. Зараз у {badMatches} з {totalMatches} матчів
+        ({totalMatches ? Math.round((badMatches / totalMatches) * 100) : 0}%) невідомий склад однієї з команд. Доповніть
+        склади днів нижче (почніть зверху — там найбільше пропусків): гравець, доданий у команду, вважається таким, що
+        грав за неї весь день.
+      </Hint>
+      {incomplete.length === 0 ? (
+        <EmptyState>
+          <p>🎉 Усі склади повні</p>
+        </EmptyState>
+      ) : (
+        <TableWrapper>
+          <Table>
+            <thead>
+              <tr>
+                <Th>День</Th>
+                <Th style={{ textAlign: 'center' }}>Матчів без складу</Th>
+                <Th>Чого бракує</Th>
+                <Th style={{ textAlign: 'right' }} />
+              </tr>
+            </thead>
+            <tbody>
+              {incomplete.map(({ day, report }) => (
+                <Tr key={day.id}>
+                  <Td>
+                    <strong>{day.name}</strong>
+                    <Muted>{fmt(day.date)}</Muted>
+                  </Td>
+                  <Td style={{ textAlign: 'center' }}>
+                    {report.incompleteMatches} / {report.matches}
+                  </Td>
+                  <Td>
+                    {report.missingTeamIds.length > 0 && (
+                      <Muted>Немає гравців: {report.missingTeamIds.map(teamName).join(', ')}</Muted>
+                    )}
+                    {report.thinTeams.length > 0 && (
+                      <Muted>Мало: {report.thinTeams.map(t => `${teamName(t.teamId)} (${t.players})`).join(', ')}</Muted>
+                    )}
+                  </Td>
+                  <Td style={{ textAlign: 'right' }}>
+                    <Button $size="sm" $variant="secondary" onClick={() => navigate(`/game-day/${day.id}/edit`)}>
+                      ✏️ Доповнити
+                    </Button>
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        </TableWrapper>
+      )}
+      {played.length > 0 && (
+        <Hint style={{ marginTop: 16, marginBottom: 0 }}>
+          Повних днів: {played.length - incomplete.length} з {played.length}
+        </Hint>
+      )}
+    </Card>
+  );
+};
+
 export const AdminPage: React.FC = () => {
   const { isAdmin, isLoading } = useAuth();
   const navigate = useNavigate();
@@ -406,8 +481,11 @@ export const AdminPage: React.FC = () => {
         <Tab $active={tab === 'seasons'} onClick={() => setTab('seasons')}>
           📅 Сезони
         </Tab>
+        <Tab $active={tab === 'lineups'} onClick={() => setTab('lineups')}>
+          📋 Склади
+        </Tab>
       </Tabs>
-      {tab === 'users' ? <UsersTab /> : <SeasonsTab />}
+      {tab === 'users' ? <UsersTab /> : tab === 'seasons' ? <SeasonsTab /> : <LineupsTab />}
     </Container>
   );
 };
