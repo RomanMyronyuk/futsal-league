@@ -14,6 +14,74 @@ import {
   WINNER_POINTS,
 } from '@/lib/predictions';
 
+const WindowBox = styled.div<{ $open: boolean }>`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  margin: 4px 0 4px;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  background: ${({ theme }) => theme.colors.background};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: ${({ $open, theme }) => ($open ? theme.colors.online : theme.colors.text.secondary)};
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .step {
+    height: 6px;
+    border-radius: 3px;
+    background: ${({ theme }) => theme.colors.secondary};
+  }
+  .step.done {
+    background: ${({ theme }) => theme.colors.text.secondary};
+  }
+  .note {
+    font-size: 13px;
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+`;
+
+/** "Відкрито · закриється після 3-го матчу" with a 3-step progress. */
+export const PredictionWindow: React.FC<{ played: number }> = ({ played }) => {
+  const left = Math.max(0, CLOSE_AFTER_MATCHES - played);
+  const open = left > 0;
+  return (
+    <WindowBox $open={open} role="status">
+      <span className="head">
+        <span className="dot" aria-hidden="true" />
+        {open
+          ? `Прогнози відкриті · ще ${left} ${left === 1 ? 'матч' : 'матчі'} до закриття`
+          : `Прогнози закрито після ${CLOSE_AFTER_MATCHES}-го матчу`}
+      </span>
+      <span className="steps" aria-hidden="true">
+        {Array.from({ length: CLOSE_AFTER_MATCHES }, (_, i) => (
+          <span key={i} className={i < played ? 'step done' : 'step'} />
+        ))}
+      </span>
+      <span className="note">
+        {open
+          ? `Прогноз можна зробити або змінити, доки не записано ${CLOSE_AFTER_MATCHES}-й матч дня (зараз ${played} з ${CLOSE_AFTER_MATCHES}).`
+          : 'Змінити прогноз уже не можна. Очки нарахуються після завершення дня.'}
+      </span>
+    </WindowBox>
+  );
+};
+
 const Hint = styled.p`
   font-size: 14px;
   line-height: 1.4;
@@ -138,10 +206,10 @@ export const PredictionCard: React.FC<{ day: GameDay; teams: Team[]; players: Pl
   return (
     <Card>
       <Subtitle style={{ marginBottom: 6 }}>Прогноз дня</Subtitle>
-      <Hint>
-        {WINNER_POINTS} очки за переможця дня, {SCORER_POINTS} за бомбардира. Можна змінювати до кінця {CLOSE_AFTER_MATCHES}-го
-        матчу · зіграно {played} з {CLOSE_AFTER_MATCHES}.
+      <Hint style={{ marginBottom: 12 }}>
+        {WINNER_POINTS} очки за переможця дня, {SCORER_POINTS} за бомбардира.
       </Hint>
+      <PredictionWindow played={played} />
 
       {!isAuthenticated ? (
         <Status>Увійди в акаунт (кнопка «Увійти» вгорі), щоб зробити прогноз.</Status>
@@ -231,6 +299,7 @@ export const DayPredictions: React.FC<{ day: GameDay; teams: Team[]; players: Pl
   return (
     <Card>
       <Subtitle style={{ marginBottom: 6 }}>Прогнози ({list.length})</Subtitle>
+      {!finished && <PredictionWindow played={day.matches.length} />}
       <Split aria-hidden="true">
         {votes.map(v => (
           <span key={v.t.id} style={{ flex: v.n, background: v.t.color }} />
@@ -238,7 +307,7 @@ export const DayPredictions: React.FC<{ day: GameDay; teams: Team[]; players: Pl
       </Split>
       <Hint>
         {votes.map(v => `${v.t.name} ${v.n}`).join(' · ')}
-        {!finished && ' · очки нарахуються після завершення дня'}
+
       </Hint>
       <div style={{ marginTop: 8 }}>
         {rows.map(({ p, s }) => (
@@ -261,3 +330,14 @@ export const DayPredictions: React.FC<{ day: GameDay; teams: Team[]; players: Pl
     </Card>
   );
 };
+
+/** Upcoming day without teams yet: explain when predictions open. */
+export const PredictionSoon: React.FC = () => (
+  <Card>
+    <Subtitle style={{ marginBottom: 6 }}>Прогноз дня</Subtitle>
+    <Hint>
+      Прогнози відкриються, щойно адміністратор сформує команди на цей день, і будуть відкриті до кінця{' '}
+      {CLOSE_AFTER_MATCHES}-го матчу.
+    </Hint>
+  </Card>
+);

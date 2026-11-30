@@ -25,7 +25,7 @@ import { analyzeLineups, isLineupComplete } from '@/lib/lineups';
 import { ShareCard } from '@/components/ShareCard';
 import { fmtDayTitle, fmtDaySub, MatchList, MatchRow } from '@/components/Scoreboard';
 import { StandingsTable } from '@/components/StandingsTable';
-import { DayPredictions, PredictionCard } from '@/components/Predictions';
+import { DayPredictions, PredictionCard, PredictionSoon } from '@/components/Predictions';
 import { isPredictable } from '@/lib/predictions';
 import { shareNodeAsImage } from '@/lib/share';
 import { newId } from '@/lib/id';
@@ -666,6 +666,9 @@ export const GameDayView: React.FC = () => {
 
       {/* Prediction while the window is open (until the 3rd match) */}
       {isPredictable(gameDay) && <PredictionCard day={gameDay} teams={teams} players={players} />}
+      {gameDay.playerTeamAssignments.length === 0 && gameDay.matches.length === 0 && gameDay.date >= new Date().toISOString().slice(0, 10) && (
+        <PredictionSoon />
+      )}
 
       {/* Standings: compact, fits a phone without horizontal scroll */}
       <StandingsCard>

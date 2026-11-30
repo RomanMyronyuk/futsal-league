@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { GameDay, Match, Team } from '@/types';
 import { computeTeamDayStats } from '@/lib/stats';
+import { isPredictable } from '@/lib/predictions';
 
 const CREAM = '#fffce1';
 const DUST = '#8a8a7c';
@@ -428,6 +429,10 @@ export const GameDayCard: React.FC<{ day: GameDay; teams: Team[] }> = ({ day, te
         {live ? (
           <span className="tag" style={{ borderStyle: 'solid', color: CREAM }}>
             🔴 Наживо
+          </span>
+        ) : isPredictable(day) ? (
+          <span className="tag" style={{ borderStyle: 'solid', color: CREAM }} title="Прогноз можна зробити до кінця 3-го матчу">
+            Прогноз відкрито
           </span>
         ) : isTest ? (
           <span className="tag">Тест</span>

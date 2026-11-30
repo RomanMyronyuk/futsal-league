@@ -254,7 +254,9 @@ export const GameDaysList: React.FC = () => {
           <PredictBanner to={`/game-day/${predictDay.id}`}>
             <span>
               <strong>Прогноз на {fmtDayTitle(predictDay.date)}</strong>
-              <small>Хто виграє день і хто заб'є найбільше · до кінця 3-го матчу</small>
+              <small>
+                Хто виграє день і хто заб'є найбільше · відкрито до кінця 3-го матчу (зіграно {predictDay.matches.length} з 3)
+              </small>
             </span>
             <ChevronIcon />
           </PredictBanner>
