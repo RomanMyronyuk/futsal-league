@@ -274,11 +274,11 @@ const BottomActions = styled.div`
 
 const RecordActions = styled.div`
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-top: 16px;
 
-  @media (max-width: 380px) {
+  @media (max-width: 600px) {
     grid-template-columns: 1fr;
   }
 `;
@@ -901,10 +901,10 @@ export const GameDayView: React.FC = () => {
         {isAdmin && !showAddMatch && (
           <RecordActions>
             <Button onClick={() => navigate(`/game-day/${gameDay.id}/live`)}>
-              {gameDay.liveMatch ? 'До матчу наживо' : 'Записати матч'}
+              {gameDay.liveMatch ? 'Повернутися до матчу наживо' : 'Почати матч з таймером'}
             </Button>
             <Button $variant="secondary" onClick={() => setShowAddMatch(true)}>
-              + Додати вручну
+              Внести зіграний матч
             </Button>
           </RecordActions>
         )}
