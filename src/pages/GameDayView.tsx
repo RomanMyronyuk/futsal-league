@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
@@ -26,6 +26,8 @@ import styled, { keyframes } from 'styled-components';
 import { Goal, Match, Player } from '@/types';
 import { computeDayPlayerStats, getPlayerTeamAtTime, suggestMvp } from '@/lib/stats';
 import { ACHIEVEMENTS } from '@/lib/achievements';
+import { ShareCard } from '@/components/ShareCard';
+import { shareNodeAsImage } from '@/lib/share';
 import { newId } from '@/lib/id';
 
 // Animations
@@ -404,6 +406,9 @@ export const GameDayView: React.FC = () => {
   const [goalInputs, setGoalInputs] = useState<GoalInput[]>([]);
   const [editingMatchTimestamp, setEditingMatchTimestamp] = useState<number | null>(null);
 
+  const shareCardRef = useRef<HTMLDivElement>(null);
+  const [isSharing, setIsSharing] = useState(false);
+
   const [transferPlayerId, setTransferPlayerId] = useState('');
   const [transferFromTeamId, setTransferFromTeamId] = useState('');
   const [transferToTeamId, setTransferToTeamId] = useState('');
@@ -648,6 +653,19 @@ export const GameDayView: React.FC = () => {
   // Achievements earned on this game day
   const dayAchievements = achievementEvents.filter(e => e.gameDayId === gameDay.id);
 
+  const handleShare = async () => {
+    if (!shareCardRef.current) return;
+    setIsSharing(true);
+    try {
+      await shareNodeAsImage(shareCardRef.current, `futsal-${gameDay.date}.png`, gameDay.name);
+    } catch (error) {
+      console.error('Share failed:', error);
+      alert('Не вдалося створити картинку');
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   return (
     <Container>
       <PageHeader>
@@ -663,6 +681,11 @@ export const GameDayView: React.FC = () => {
           </DateBadge>
         </div>
         <HeaderActions>
+          {gameDay.matches.length > 0 && (
+            <Button $variant="secondary" onClick={handleShare} disabled={isSharing}>
+              {isSharing ? '⏳ Готуємо...' : '📤 Поділитися'}
+            </Button>
+          )}
           {isAdmin && (
             <Button $variant="secondary" onClick={() => setShowTransfer(true)}>
               🔄 Трансфер
@@ -1026,6 +1049,21 @@ export const GameDayView: React.FC = () => {
           ))
         )}
       </Card>
+
+      {/* Off-screen share card (captured to PNG on demand) */}
+      {gameDay.matches.length > 0 && (
+        <div style={{ position: 'fixed', left: -20000, top: 0, pointerEvents: 'none' }} aria-hidden="true">
+          <ShareCard
+            ref={shareCardRef}
+            gameDay={gameDay}
+            standings={stats}
+            dayStats={dayPlayerStats}
+            achievements={dayAchievements}
+            players={players}
+            teams={teams}
+          />
+        </div>
+      )}
 
       {/* Transfer Modal */}
       {isAdmin && showTransfer && (
