@@ -96,6 +96,13 @@ describe('accounts', () => {
     await assertSucceeds(updateDoc(doc(as(ADMIN), 'users', PLAYER), { playerId: deleteField() }));
     await assertFails(updateDoc(doc(as(ADMIN), 'users', PLAYER), { email: 'changed@test.dev' }));
   });
+
+  it('admin can delete other users but not themselves; users cannot delete anyone', async () => {
+    await assertFails(deleteDoc(doc(as(PLAYER), 'users', PLAYER)));
+    await assertFails(deleteDoc(doc(as(PLAYER), 'users', ADMIN)));
+    await assertFails(deleteDoc(doc(as(ADMIN), 'users', ADMIN)));
+    await assertSucceeds(deleteDoc(doc(as(ADMIN), 'users', PLAYER)));
+  });
 });
 
 describe('roles', () => {

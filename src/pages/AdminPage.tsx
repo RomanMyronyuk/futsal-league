@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import { collection, deleteDoc, deleteField, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/config/firebase';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
@@ -165,6 +165,21 @@ const UsersTab: React.FC = () => {
     return act(u.uid, () => deleteDoc(doc(db, 'admins', u.uid)));
   };
 
+  const removeUser = (u: UserProfile, isAdmin: boolean) => {
+    const warning =
+      `Видалити користувача ${u.displayName}${u.email ? ` (${u.email})` : ''}?` +
+      (isAdmin ? '\nВін також втратить права адміністратора.' : '') +
+      (u.playerId ? '\nПрив\'язку до гравця буде знято; сам гравець і його статистика залишаться.' : '') +
+      '\n\nЯкщо він знову увійде, акаунт з\'явиться в списку заново (без прив\'язки та прав).';
+    if (!window.confirm(warning)) return;
+    return act(u.uid, () => {
+      const batch = writeBatch(db);
+      if (isAdmin) batch.delete(doc(db, 'admins', u.uid));
+      batch.delete(doc(db, 'users', u.uid));
+      return batch.commit();
+    });
+  };
+
   if (users === null) return <Hint>Завантаження...</Hint>;
 
   const linkedTo = new Map(users.filter(u => u.playerId).map(u => [u.playerId!, u]));
@@ -175,7 +190,7 @@ const UsersTab: React.FC = () => {
       <Subtitle>Користувачі ({users.length})</Subtitle>
       <Hint>
         Гравці реєструються самі через «Увійти → Реєстрація». Прив'яжіть акаунт до гравця, щоб у нього з'явився
-        «Мій профіль». Права адміністратора дозволяють змінювати всі дані; свої права забрати не можна.
+        «Мій профіль». Права адміністратора дозволяють змінювати всі дані; свої права забрати (і себе видалити) не можна.
       </Hint>
       {users.length === 0 ? (
         <EmptyState>
@@ -231,21 +246,33 @@ const UsersTab: React.FC = () => {
                       <RoleBadge $admin={isAdmin}>{isAdmin ? '⚙️ Адмін' : 'Гравець'}</RoleBadge>
                     </Td>
                     <Td style={{ textAlign: 'right' }}>
-                      {isAdmin ? (
+                      <ButtonGroup style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                        {isAdmin ? (
+                          <Button
+                            $variant="ghost"
+                            $size="sm"
+                            disabled={isMe || busy === u.uid}
+                            title={isMe ? 'Свої права забрати не можна' : undefined}
+                            onClick={() => revokeAdmin(u)}
+                          >
+                            Забрати адміна
+                          </Button>
+                        ) : (
+                          <Button $variant="secondary" $size="sm" disabled={busy === u.uid} onClick={() => grantAdmin(u)}>
+                            Зробити адміном
+                          </Button>
+                        )}
                         <Button
-                          $variant="ghost"
+                          $variant="danger"
                           $size="sm"
+                          aria-label={`Видалити ${u.displayName}`}
                           disabled={isMe || busy === u.uid}
-                          title={isMe ? 'Свої права забрати не можна' : undefined}
-                          onClick={() => revokeAdmin(u)}
+                          title={isMe ? 'Себе видалити не можна' : 'Видалити користувача'}
+                          onClick={() => removeUser(u, isAdmin)}
                         >
-                          Забрати адміна
+                          ✕
                         </Button>
-                      ) : (
-                        <Button $variant="secondary" $size="sm" disabled={busy === u.uid} onClick={() => grantAdmin(u)}>
-                          Зробити адміном
-                        </Button>
-                      )}
+                      </ButtonGroup>
                     </Td>
                   </Tr>
                 );

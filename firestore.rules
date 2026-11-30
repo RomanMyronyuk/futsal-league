@@ -66,7 +66,8 @@ service cloud.firestore {
           && (!('playerId' in request.resource.data) || request.resource.data.playerId is string)
         );
 
-      allow delete: if isAdmin();
+      // Admin may remove other accounts (never their own, like admin rights)
+      allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
     // --- League data ---------------------------------------------------------
