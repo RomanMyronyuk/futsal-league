@@ -8,16 +8,11 @@ import {
   Subtitle,
   Card,
   Button,
-  Table,
-  Th,
-  Td,
-  Tr,
   Badge,
   Select,
   Label,
   FormGroup,
   EmptyState,
-  TableWrapper,
   ButtonGroup,
   MobileStack,
   PageHeader,
@@ -396,37 +391,105 @@ const DateBadge = styled.span`
 `;
 
 // Standings table row highlighting
-const StandingsRow = styled(Tr)<{ $rank: number }>`
-  ${({ $rank, theme }) => $rank === 1 && `
-    background: ${theme.colors.primaryLight};
-    
-    td:first-child {
-      position: relative;
-      
-      &::before {
-        content: '👑';
-        position: absolute;
-        left: -8px;
-        top: 50%;
-        transform: translateY(-50%);
-        font-size: 14px;
-      }
-    }
-  `}
+const StandingsCard = styled(Card)`
+  padding: ${({ theme }) => theme.spacing.md};
+
+  @media (max-width: 480px) {
+    padding: 10px 8px;
+  }
 `;
 
-const PointsBadge = styled.span`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  height: 32px;
-  background: ${({ theme }) => theme.colors.gradients.primary};
-  color: white;
-  border-radius: ${({ theme }) => theme.borderRadius.full};
-  font-weight: 700;
-  font-size: 14px;
-  box-shadow: 0 2px 8px rgba(34, 197, 94, 0.3);
+const Standings = styled.table`
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 10px 6px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  th {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: ${({ theme }) => theme.colors.text.secondary};
+    border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  }
+
+  td {
+    border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .rank {
+    width: 1%;
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+
+  .team {
+    text-align: left;
+    width: 100%;
+    font-weight: 700;
+  }
+
+  .win {
+    color: ${({ theme }) => theme.colors.success};
+    font-weight: 600;
+  }
+
+  .loss {
+    color: ${({ theme }) => theme.colors.error};
+  }
+
+  .goals {
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+
+  .points {
+    font-family: ${({ theme }) => theme.typography.heading};
+    font-weight: 800;
+    font-size: 17px;
+    color: ${({ theme }) => theme.colors.primary};
+  }
+
+  tr.leader td {
+    background: ${({ theme }) => theme.colors.primaryLight};
+  }
+
+  @media (max-width: 480px) {
+    font-size: 13px;
+
+    th,
+    td {
+      padding: 8px 3px;
+    }
+
+    th {
+      font-size: 10px;
+    }
+
+    .points {
+      font-size: 15px;
+    }
+  }
+`;
+
+const TeamDot = styled.span<{ $color: string }>`
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 0;
+  background: ${({ $color }) => $color};
+  box-shadow: 0 0 0 2px ${({ $color }) => `${$color}40`};
 `;
 
 interface GoalInput {
@@ -805,57 +868,51 @@ export const GameDayView: React.FC = () => {
         </LineupAlert>
       )}
 
-      {/* Standings Table */}
-      <Card>
-        <Subtitle>🏆 Турнірна таблиця</Subtitle>
+      {/* Standings: compact, fits a phone without horizontal scroll */}
+      <StandingsCard>
         {stats.length === 0 ? (
           <EmptyState>
             <p>Немає даних</p>
             <p>Додайте матчі, щоб побачити таблицю</p>
           </EmptyState>
         ) : (
-          <TableWrapper>
-            <Table>
-              <thead>
-                <tr>
-                  <Th style={{ width: '50px' }}>#</Th>
-                  <Th>Команда</Th>
-                  <Th style={{ textAlign: 'center' }}>І</Th>
-                  <Th style={{ textAlign: 'center' }}>В</Th>
-                  <Th style={{ textAlign: 'center' }}>Н</Th>
-                  <Th style={{ textAlign: 'center' }}>П</Th>
-                  <Th style={{ textAlign: 'center' }}>ЗГ</Th>
-                  <Th style={{ textAlign: 'center' }}>ПГ</Th>
-                  <Th style={{ textAlign: 'center' }}>РГ</Th>
-                  <Th style={{ textAlign: 'center' }}>О</Th>
+          <Standings>
+            <thead>
+              <tr>
+                <th className="rank">#</th>
+                <th className="team">Команда</th>
+                <th title="Ігри">І</th>
+                <th title="Перемоги">В</th>
+                <th title="Нічиї">Н</th>
+                <th title="Поразки">П</th>
+                <th title="Забиті – пропущені м'ячі">М</th>
+                <th title="Різниця м'ячів">РМ</th>
+                <th title="Очки">О</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map((team, index) => (
+                <tr key={team.teamId} className={index === 0 && team.matchesPlayed > 0 ? 'leader' : undefined}>
+                  <td className="rank">{index === 0 && team.matchesPlayed > 0 ? '👑' : index + 1}</td>
+                  <td className="team">
+                    <TeamDot $color={team.teamColor} />
+                    {team.teamName}
+                  </td>
+                  <td>{team.matchesPlayed}</td>
+                  <td className="win">{team.wins}</td>
+                  <td>{team.draws}</td>
+                  <td className="loss">{team.losses}</td>
+                  <td className="goals">
+                    {team.goalsFor}–{team.goalsAgainst}
+                  </td>
+                  <td>{team.goalDifference > 0 ? `+${team.goalDifference}` : team.goalDifference}</td>
+                  <td className="points">{team.points}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {stats.map((team, index) => (
-                  <StandingsRow key={team.teamId} $rank={index + 1}>
-                    <Td style={{ fontWeight: 600 }}>{index + 1}</Td>
-                    <Td>
-                      <TeamBadge $color={team.teamColor}>{team.teamName}</TeamBadge>
-                    </Td>
-                    <Td style={{ textAlign: 'center' }}>{team.matchesPlayed}</Td>
-                    <Td style={{ textAlign: 'center', color: '#22c55e', fontWeight: 600 }}>{team.wins}</Td>
-                    <Td style={{ textAlign: 'center' }}>{team.draws}</Td>
-                    <Td style={{ textAlign: 'center', color: '#ef4444' }}>{team.losses}</Td>
-                    <Td style={{ textAlign: 'center' }}>{team.goalsFor}</Td>
-                    <Td style={{ textAlign: 'center' }}>{team.goalsAgainst}</Td>
-                    <Td style={{ textAlign: 'center', fontWeight: 600 }}>
-                      {team.goalDifference > 0 ? `+${team.goalDifference}` : team.goalDifference}
-                    </Td>
-                    <Td style={{ textAlign: 'center' }}>
-                      <PointsBadge>{team.points}</PointsBadge>
-                    </Td>
-                  </StandingsRow>
-                ))}
-              </tbody>
-            </Table>
-          </TableWrapper>
+              ))}
+            </tbody>
+          </Standings>
         )}
-      </Card>
+      </StandingsCard>
 
       {/* MVP of the day */}
       {gameDay.matches.length > 0 && (
