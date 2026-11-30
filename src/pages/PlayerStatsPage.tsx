@@ -182,10 +182,10 @@ const NoDataPlaceholder = styled.span`
 `;
 
 // View toggle tabs
+// Four equal tabs that always fit the width (short labels on phones)
 const ViewTabs = styled.div`
-  display: flex;
-  overflow-x: auto;
-  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   background: ${({ theme }) => theme.colors.backgroundSecondary};
   padding: 4px;
@@ -194,7 +194,8 @@ const ViewTabs = styled.div`
 `;
 
 const ViewTab = styled.button<{ $active: boolean }>`
-  padding: 10px 20px;
+  min-height: 44px;
+  padding: 10px 8px;
   border: none;
   border-radius: ${({ theme }) => theme.borderRadius.sm};
   font-size: 14px;
@@ -209,6 +210,22 @@ const ViewTab = styled.button<{ $active: boolean }>`
 
   &:hover {
     color: ${({ theme }) => theme.colors.text.primary};
+  }
+
+  .short {
+    display: none;
+  }
+
+  @media (max-width: 600px) {
+    padding: 10px 2px;
+    font-size: 14px;
+
+    .full {
+      display: none;
+    }
+    .short {
+      display: inline;
+    }
   }
 `;
 
@@ -381,16 +398,18 @@ export const PlayerStatsPage: React.FC = () => {
         {/* View mode tabs */}
         <ViewTabs>
           <ViewTab $active={viewMode === 'rating'} onClick={() => setViewMode('rating')}>
-            ⭐ Рейтинг
+            Рейтинг
           </ViewTab>
           <ViewTab $active={viewMode === 'goals'} onClick={() => setViewMode('goals')}>
-            ⚽ Голи
+            Голи
           </ViewTab>
           <ViewTab $active={viewMode === 'results'} onClick={() => setViewMode('results')}>
-            🏆 Результати
+            <span className="full">Результати</span>
+            <span className="short">В-Н-П</span>
           </ViewTab>
           <ViewTab $active={viewMode === 'coefficients'} onClick={() => setViewMode('coefficients')}>
-            📊 Коефіцієнти
+            <span className="full">Коефіцієнти</span>
+            <span className="short">Середні</span>
           </ViewTab>
         </ViewTabs>
 
