@@ -1,0 +1,7 @@
+{
+  "_comment": "TEST-ONLY accounts for the LOCAL Firebase Auth emulator (npm run seed:emulator). They do not exist in production.",
+  "users": [
+    { "email": "admin@emulator.test", "password": "emulator-admin-pass", "displayName": "Тест Адмін", "admin": true },
+    { "email": "player@emulator.test", "password": "emulator-player-pass", "displayName": "Тест Гравець", "admin": false }
+  ]
+}
