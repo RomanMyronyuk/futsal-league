@@ -19,7 +19,7 @@ import {
 } from '@/components/UI';
 import styled, { keyframes } from 'styled-components';
 import { Goal, Match, Player } from '@/types';
-import { computeDayPlayerStats, getPlayerTeamAtTime, suggestMvp } from '@/lib/stats';
+import { computeDayPlayerStats, getPlayerTeamAtTime, sortMatches, suggestMvp } from '@/lib/stats';
 import { ACHIEVEMENTS } from '@/lib/achievements';
 import { analyzeLineups, isLineupComplete } from '@/lib/lineups';
 import { ShareCard } from '@/components/ShareCard';
@@ -568,13 +568,14 @@ export const GameDayView: React.FC = () => {
     }));
 
     if (editingMatchId) {
-      await updateMatch(gameDay.id, editingMatchId, {
+      // Optimistic: applied locally at once, synced in the background
+      updateMatch(gameDay.id, editingMatchId, {
         team1Id,
         team2Id,
         score1,
         score2,
         goals,
-      });
+      }).catch(() => {});
     } else {
       // Optimistic: shown at once from the local cache, synced in the background
       addMatch(gameDay.id, {
@@ -624,7 +625,7 @@ export const GameDayView: React.FC = () => {
       return;
     }
 
-    await transferPlayer(gameDay.id, transferPlayerId, transferFromTeamId, transferToTeamId);
+    transferPlayer(gameDay.id, transferPlayerId, transferFromTeamId, transferToTeamId).catch(() => {});
     setShowTransfer(false);
     setTransferPlayerId('');
     setTransferFromTeamId('');
@@ -755,7 +756,7 @@ export const GameDayView: React.FC = () => {
           </EmptyState>
         ) : (
           <MatchList>
-            {gameDay.matches.map((match, index) => (
+            {sortMatches(gameDay.matches).map((match, index) => (
               <MatchRow
                 key={match.id}
                 match={match}
@@ -793,9 +794,9 @@ export const GameDayView: React.FC = () => {
                     <Button
                       $variant="danger"
                       $size="sm"
-                      onClick={async () => {
+                      onClick={() => {
                         if (window.confirm('Видалити цей матч?')) {
-                          await deleteMatch(gameDay.id, match.id);
+                          deleteMatch(gameDay.id, match.id).catch(() => {});
                         }
                       }}
                     >

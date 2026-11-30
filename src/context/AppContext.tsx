@@ -336,19 +336,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       updateDoc(doc(db, 'gameDays', gameDayId), { matches: arrayUnion({ ...match, id: newId(), gameDayId }) })
     );
 
-  const updateMatch = (gameDayId: string, matchId: string, match: Partial<Match>) =>
-    write('оновлення матчу', () =>
-      mutateGameDay(gameDayId, gd => ({
-        matches: gd.matches.map(m => (m.id === matchId ? { ...m, ...match } : m)),
-      }))
-    );
+  // Optimistic + concurrency-safe edits of array items: remove the exact stored element
+  // and (for edits) add the new one in one batch. Firestore applies it locally at once;
+  // other items added meanwhile on another phone are never overwritten.
+  const replaceInArray = (gameDayId: string, field: 'matches' | 'playerTeamAssignments', oldItem: unknown, newItem: unknown) => {
+    const ref = doc(db, 'gameDays', gameDayId);
+    const batch = writeBatch(db);
+    batch.update(ref, { [field]: arrayRemove(oldItem) });
+    batch.update(ref, { [field]: arrayUnion(newItem) });
+    return batch.commit();
+  };
 
-  const deleteMatch = (gameDayId: string, matchId: string) =>
-    write('видалення матчу', () =>
-      mutateGameDay(gameDayId, gd => ({
-        matches: gd.matches.filter(m => m.id !== matchId),
-      }))
+  const updateMatch = (gameDayId: string, matchId: string, match: Partial<Match>) => {
+    const current = gameDays.find(gd => gd.id === gameDayId)?.matches.find(m => m.id === matchId);
+    if (!current) return Promise.resolve();
+    return write('оновлення матчу', () => replaceInArray(gameDayId, 'matches', current, { ...current, ...match }));
+  };
+
+  const deleteMatch = (gameDayId: string, matchId: string) => {
+    const current = gameDays.find(gd => gd.id === gameDayId)?.matches.find(m => m.id === matchId);
+    if (!current) return Promise.resolve();
+    return write('видалення матчу', () =>
+      updateDoc(doc(db, 'gameDays', gameDayId), { matches: arrayRemove(current) })
     );
+  };
 
   const liveRef = (gameDayId: string) => doc(db, 'gameDays', gameDayId);
   const live: AppContextType['live'] = {
@@ -383,20 +394,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     cancel: gameDayId => write('скасування матчу', () => updateDoc(liveRef(gameDayId), { liveMatch: null })),
   };
 
-  const transferPlayer = (gameDayId: string, playerId: string, fromTeamId: string, toTeamId: string) =>
-    write('трансфер', () =>
-      mutateGameDay(gameDayId, gd => ({
-        playerTeamAssignments: gd.playerTeamAssignments.map(a =>
-          a.playerId !== playerId
-            ? a
-            : {
-                ...a,
-                teamId: toTeamId,
-                transfers: [...(a.transfers || []), { fromTeamId, toTeamId, timestamp: Date.now() }],
-              }
-        ),
-      }))
-    );
+  const transferPlayer = (gameDayId: string, playerId: string, fromTeamId: string, toTeamId: string) => {
+    const current = gameDays.find(gd => gd.id === gameDayId)?.playerTeamAssignments.find(a => a.playerId === playerId);
+    if (!current) return Promise.resolve();
+    const next = {
+      ...current,
+      teamId: toTeamId,
+      transfers: [...(current.transfers || []), { fromTeamId, toTeamId, timestamp: Date.now() }],
+    };
+    return write('трансфер', () => replaceInArray(gameDayId, 'playerTeamAssignments', current, next));
+  };
 
   // Seasons
   const addSeason = (season: Omit<Season, 'id'>) =>
