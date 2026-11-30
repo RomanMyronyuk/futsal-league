@@ -8,6 +8,8 @@ import {
   pauseLive,
   resumeLive,
   suggestNextMatch,
+  suggestRoundRobin,
+  suggestWinnerStays,
   toMatch,
   undoLastGoal,
 } from './live';
@@ -16,38 +18,67 @@ import { gameDay, match } from './__fixtures__/league';
 const T = ['A', 'B', 'C'];
 const day = (...matches: ReturnType<typeof match>[]) => gameDay('d', '2026-01-01', [], matches);
 
-describe('suggestNextMatch (winner stays)', () => {
+describe('suggestRoundRobin', () => {
+  const pair = (s: ReturnType<typeof suggestRoundRobin>) => (s ? `${s.team1Id}${s.team2Id}` : null);
+
+  it('first match: first two teams', () => {
+    expect(pair(suggestRoundRobin(day(), T))).toBe('AB');
+  });
+
+  it('completes the first round with unplayed pairs', () => {
+    const s = suggestRoundRobin(day(match('A', 2, 'B', 1, 1)), T);
+    expect(['AC', 'BC']).toContain(pair(s));
+    expect(pair(suggestRoundRobin(day(match('A', 2, 'B', 1, 1), match('A', 0, 'C', 0, 2)), T))).toBe('BC');
+  });
+
+  it('repeats the first-round order as played, ignoring results', () => {
+    // real pattern: ЧЗ → СЧ → СЗ → ЧЗ → СЧ → СЗ ...
+    const first = [match('C', 2, 'B', 0, 1), match('A', 2, 'C', 0, 2), match('A', 2, 'B', 1, 3)];
+    expect(pair(suggestRoundRobin(day(...first), T))).toBe('CB');
+    expect(pair(suggestRoundRobin(day(...first, match('C', 1, 'B', 1, 4)), T))).toBe('AC');
+    const s = suggestRoundRobin(day(...first, match('C', 1, 'B', 1, 4), match('A', 0, 'C', 9, 5)), T);
+    expect(pair(s)).toBe('AB');
+    expect(s?.reason).toBe('Коло 2, матч 3 з 3');
+  });
+
+  it('works through the dispatcher', () => {
+    expect(suggestNextMatch(day(match('A', 2, 'B', 1, 1)), T, 'winner-stays')).toMatchObject({ team1Id: 'A', team2Id: 'C' });
+    expect(suggestNextMatch(day(), T, 'round-robin')?.reason).toContain('Перший матч');
+  });
+});
+
+describe('suggestWinnerStays', () => {
   it('first match uses the first two teams', () => {
-    expect(suggestNextMatch(day(), T)).toMatchObject({ team1Id: 'A', team2Id: 'B' });
+    expect(suggestWinnerStays(day(), T)).toMatchObject({ team1Id: 'A', team2Id: 'B' });
   });
 
   it('winner stays, the waiting team comes on', () => {
-    expect(suggestNextMatch(day(match('A', 2, 'B', 1, 1)), T)).toMatchObject({ team1Id: 'A', team2Id: 'C' });
-    expect(suggestNextMatch(day(match('A', 0, 'B', 1, 1)), T)).toMatchObject({ team1Id: 'B', team2Id: 'C' });
+    expect(suggestWinnerStays(day(match('A', 2, 'B', 1, 1)), T)).toMatchObject({ team1Id: 'A', team2Id: 'C' });
+    expect(suggestWinnerStays(day(match('A', 0, 'B', 1, 1)), T)).toMatchObject({ team1Id: 'B', team2Id: 'C' });
   });
 
   it('on a draw the team that played longer goes off', () => {
     // A beat B, then A drew with C: A has 2 in a row -> A goes off, C stays, B comes on
-    const s = suggestNextMatch(day(match('A', 1, 'B', 0, 1), match('A', 1, 'C', 1, 2)), T);
+    const s = suggestWinnerStays(day(match('A', 1, 'B', 0, 1), match('A', 1, 'C', 1, 2)), T);
     expect(s).toMatchObject({ team1Id: 'C', team2Id: 'B' });
     expect(s?.reason).toContain('Нічия');
   });
 
   it('first-match draw: the newcomer (second team) stays', () => {
-    expect(suggestNextMatch(day(match('A', 0, 'B', 0, 1)), T)).toMatchObject({ team1Id: 'B', team2Id: 'C' });
+    expect(suggestWinnerStays(day(match('A', 0, 'B', 0, 1)), T)).toMatchObject({ team1Id: 'B', team2Id: 'C' });
   });
 
   it('with 4 teams the longest-waiting team comes on', () => {
     const d = day(match('A', 1, 'B', 0, 1), match('A', 1, 'C', 0, 2));
-    expect(suggestNextMatch(d, ['A', 'B', 'C', 'D'])).toMatchObject({ team1Id: 'A', team2Id: 'D' });
+    expect(suggestWinnerStays(d, ['A', 'B', 'C', 'D'])).toMatchObject({ team1Id: 'A', team2Id: 'D' });
   });
 
   it('with 2 teams they just keep playing', () => {
-    expect(suggestNextMatch(day(match('A', 0, 'B', 2, 1)), ['A', 'B'])).toMatchObject({ team1Id: 'B', team2Id: 'A' });
+    expect(suggestWinnerStays(day(match('A', 0, 'B', 2, 1)), ['A', 'B'])).toMatchObject({ team1Id: 'B', team2Id: 'A' });
   });
 
   it('ignores matches with teams not taking part', () => {
-    expect(suggestNextMatch(day(match('A', 1, 'X', 0, 1)), T)).toMatchObject({ team1Id: 'A', team2Id: 'B' });
+    expect(suggestWinnerStays(day(match('A', 1, 'X', 0, 1)), T)).toMatchObject({ team1Id: 'A', team2Id: 'B' });
   });
 });
 

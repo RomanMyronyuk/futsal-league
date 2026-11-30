@@ -16,11 +16,14 @@ import {
   resumeLive,
   suggestNextMatch,
   undoLastGoal,
+  RotationMode,
+  ROTATION_LABELS,
 } from '@/lib/live';
 import { newId } from '@/lib/id';
 
 const DURATIONS = [5, 6, 7, 8, 10, 12, 15];
 const DURATION_KEY = 'futsal-league:live-duration';
+const ROTATION_KEY = 'futsal-league:live-rotation';
 
 // --- hooks -------------------------------------------------------------------
 
@@ -303,6 +306,21 @@ export const LivePage: React.FC = () => {
 
   const [picker, setPicker] = useState<Picker | null>(null);
   const [busy, setBusy] = useState(false);
+  const [rotation, setRotationState] = useState<RotationMode>(() => {
+    try {
+      return (localStorage.getItem(ROTATION_KEY) as RotationMode) === 'winner-stays' ? 'winner-stays' : 'round-robin';
+    } catch {
+      return 'round-robin';
+    }
+  });
+  const setRotation = (mode: RotationMode) => {
+    setRotationState(mode);
+    try {
+      localStorage.setItem(ROTATION_KEY, mode);
+    } catch {
+      // not remembered, fine
+    }
+  };
   const [duration, setDuration] = useState<number>(() => {
     try {
       return Number(localStorage.getItem(DURATION_KEY)) || 7;
@@ -323,7 +341,7 @@ export const LivePage: React.FC = () => {
     return withPlayers.length >= 2 ? withPlayers : teams.map(t => t.id);
   }, [gameDay, teams]);
 
-  const suggestion = gameDay ? suggestNextMatch(gameDay, dayTeamIds, teamName) : null;
+  const suggestion = gameDay ? suggestNextMatch(gameDay, dayTeamIds, rotation, teamName) : null;
   const [team1Id, setTeam1Id] = useState('');
   const [team2Id, setTeam2Id] = useState('');
   // Re-apply the suggestion whenever a match finishes
@@ -334,7 +352,7 @@ export const LivePage: React.FC = () => {
       setTeam2Id(suggestion.team2Id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchCount, suggestion?.team1Id, suggestion?.team2Id]);
+  }, [matchCount, rotation, suggestion?.team1Id, suggestion?.team2Id]);
 
   if (!gameDay) {
     return (
@@ -407,6 +425,19 @@ export const LivePage: React.FC = () => {
         {isAdmin ? (
           <Card>
             <Subtitle>Наступний матч #{gameDay.matches.length + 1}</Subtitle>
+            <Controls style={{ justifyContent: 'flex-start', marginTop: 0, marginBottom: 8 }} role="radiogroup" aria-label="Система ротації">
+              {(Object.keys(ROTATION_LABELS) as RotationMode[]).map(mode => (
+                <DurationChip
+                  key={mode}
+                  role="radio"
+                  aria-checked={rotation === mode}
+                  $active={rotation === mode}
+                  onClick={() => setRotation(mode)}
+                >
+                  {ROTATION_LABELS[mode]}
+                </DurationChip>
+              ))}
+            </Controls>
             {suggestion && <Reason>💡 {suggestion.reason}</Reason>}
             <MobileStack style={{ marginBottom: 16 }}>
               <FormGroup style={{ flex: 1, margin: 0 }}>

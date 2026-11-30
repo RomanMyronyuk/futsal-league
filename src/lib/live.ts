@@ -1,12 +1,79 @@
-// Live match helpers: "winner stays" rotation, timer and goal minutes.
+// Live match helpers: match rotation (round robin / winner stays), timer and goal minutes.
 import { GameDay, Goal, LiveMatch, Match } from '@/types';
 import { sortMatches } from './stats';
 
 export interface NextMatchSuggestion {
-  team1Id: string; // stays on the pitch (or first team of the day)
-  team2Id: string; // comes on
+  team1Id: string;
+  team2Id: string;
   reason: string;
 }
+
+export type RotationMode = 'round-robin' | 'winner-stays';
+
+export const ROTATION_LABELS: Record<RotationMode, string> = {
+  'round-robin': 'Кругова система',
+  'winner-stays': 'Переможець лишається',
+};
+
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+const participating = (gameDay: GameDay, teamIds: string[]) =>
+  sortMatches(gameDay.matches).filter(m => teamIds.includes(m.team1Id) && teamIds.includes(m.team2Id));
+
+/**
+ * Round robin with a repeating order: the first round plays every pair once; after that
+ * the pairs repeat in exactly the order the first round was played (results don't matter).
+ */
+export const suggestRoundRobin = (gameDay: GameDay, teamIds: string[]): NextMatchSuggestion | null => {
+  if (teamIds.length < 2) return null;
+  const pairs: [string, string][] = [];
+  teamIds.forEach((a, i) => teamIds.slice(i + 1).forEach(b => pairs.push([a, b])));
+  const matches = participating(gameDay, teamIds);
+  const n = matches.length;
+
+  // First-round order as actually played (keeps the orientation of the first meeting)
+  const order: [string, string][] = [];
+  const seen = new Set<string>();
+  for (const m of matches) {
+    const key = pairKey(m.team1Id, m.team2Id);
+    if (!seen.has(key)) {
+      seen.add(key);
+      order.push([m.team1Id, m.team2Id]);
+    }
+    if (order.length === pairs.length) break;
+  }
+
+  if (order.length === pairs.length) {
+    const [team1Id, team2Id] = order[n % pairs.length];
+    return {
+      team1Id,
+      team2Id,
+      reason: `Коло ${Math.floor(n / pairs.length) + 1}, матч ${(n % pairs.length) + 1} з ${pairs.length}`,
+    };
+  }
+
+  // First round still in progress: an unplayed pair, teams that rested longest first
+  const lastPlayed = (teamId: string) => {
+    for (let i = n - 1; i >= 0; i--) if (matches[i].team1Id === teamId || matches[i].team2Id === teamId) return i;
+    return -1;
+  };
+  const [team1Id, team2Id] = pairs
+    .filter(([a, b]) => !seen.has(pairKey(a, b)))
+    .sort((x, y) => lastPlayed(x[0]) + lastPlayed(x[1]) - (lastPlayed(y[0]) + lastPlayed(y[1])))[0];
+  return {
+    team1Id,
+    team2Id,
+    reason: n === 0 ? `Перший матч дня · коло з ${pairs.length} матчів` : `Коло 1, матч ${n + 1} з ${pairs.length}`,
+  };
+};
+
+export const suggestNextMatch = (
+  gameDay: GameDay,
+  teamIds: string[],
+  mode: RotationMode,
+  teamName: (id: string) => string = id => id
+): NextMatchSuggestion | null =>
+  mode === 'round-robin' ? suggestRoundRobin(gameDay, teamIds) : suggestWinnerStays(gameDay, teamIds, teamName);
 
 /** Consecutive matches a team has played up to and including the last one. */
 const streakOnPitch = (matches: Match[], teamId: string): number => {
@@ -24,15 +91,13 @@ const streakOnPitch = (matches: Match[], teamId: string): number => {
  * comes on. On a draw the team that has been on the pitch longer goes off.
  * Works for 2+ teams; `teamIds` is the order used before anybody has played.
  */
-export const suggestNextMatch = (
+export const suggestWinnerStays = (
   gameDay: GameDay,
   teamIds: string[],
   teamName: (id: string) => string = id => id
 ): NextMatchSuggestion | null => {
   if (teamIds.length < 2) return null;
-  const matches = sortMatches(gameDay.matches).filter(
-    m => teamIds.includes(m.team1Id) && teamIds.includes(m.team2Id)
-  );
+  const matches = participating(gameDay, teamIds);
 
   if (matches.length === 0) {
     return { team1Id: teamIds[0], team2Id: teamIds[1], reason: 'Перший матч дня' };
