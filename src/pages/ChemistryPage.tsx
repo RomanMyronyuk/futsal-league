@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useApp } from '@/context/AppContext';
-import { Container, Title, Card, Subtitle, PageHeader, EmptyState } from '@/components/UI';
+import { Container, Title, Card, Subtitle, PageHeader, EmptyState, Select } from '@/components/UI';
 import { PlayerLink } from '@/components/PlayerLink';
 import { SeasonSelector } from '@/components/SeasonSelector';
 import { useSeasonData } from '@/hooks/useSeasonData';
-import { Duo, getDuos, getPair, winRate } from '@/lib/chemistry';
+import { Duo, getDuos, getPair, getPartners, winRate } from '@/lib/chemistry';
 import { leagueWinRate } from '@/lib/stats';
 
 const MIN_OPTIONS = [3, 5, 10];
@@ -146,6 +146,60 @@ const Legend = styled.div`
   }
 `;
 
+const MobileOnly = styled.div`
+  @media (min-width: 768px) {
+    display: none;
+  }
+`;
+
+const DesktopOnly = styled.div`
+  @media (max-width: 767px) {
+    display: none;
+  }
+`;
+
+const Hint = styled.p`
+  font-size: 14px;
+  color: ${({ theme }) => theme.colors.text.secondary};
+  margin-top: 12px;
+`;
+
+const PartnerRow = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+
+  .who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .meta {
+    font-size: 12px;
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+  .bar {
+    height: 6px;
+    border-radius: 3px;
+    background: ${({ theme }) => theme.colors.secondary};
+    overflow: hidden;
+
+    > span {
+      display: block;
+      height: 100%;
+    }
+  }
+  .rate {
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+`;
+
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 export const ChemistryPage: React.FC = () => {
@@ -165,6 +219,11 @@ export const ChemistryPage: React.FC = () => {
     .filter(s => s.totalMatches > 0)
     .sort((a, b) => b.totalMatches - a.totalMatches)
     .map(s => s.playerId);
+
+  // Phone view: partners of one player (defaults to the most active one)
+  const [focusChoice, setFocusId] = useState('');
+  const focusId = focusChoice || matrixPlayers[0] || '';
+  const focusPartners = focusId ? getPartners(chemistry, focusId, minMatches) : [];
 
   // League-wide win rate per appearance, used as the neutral midpoint of the heatmap
   const baseline = leagueWinRate(playerStats);
@@ -223,7 +282,51 @@ export const ChemistryPage: React.FC = () => {
         </Columns>
       )}
 
+      {/* Phones: one player's partners as a list (the 15×15 map can't fit a phone) */}
       {matrixPlayers.length > 1 && (
+        <MobileOnly>
+          <Card>
+            <Subtitle>З ким виграє</Subtitle>
+            <Select
+              aria-label="Гравець"
+              value={focusId}
+              onChange={e => setFocusId(e.target.value)}
+              style={{ marginBottom: 12 }}
+            >
+              {matrixPlayers.map(id => (
+                <option key={id} value={id}>
+                  {name(id)}
+                </option>
+              ))}
+            </Select>
+            {focusPartners.length === 0 ? (
+              <Hint>Немає партнерів з {minMatches}+ матчами разом</Hint>
+            ) : (
+              focusPartners.map(p => {
+                const rate = winRate(p.together);
+                return (
+                  <PartnerRow key={p.otherId}>
+                    <div className="who">
+                      <PlayerLink playerId={p.otherId}>{name(p.otherId)}</PlayerLink>
+                      <span className="meta">
+                        {p.together.matches} матчів · {p.together.wins}В {p.together.draws}Н {p.together.losses}П
+                      </span>
+                    </div>
+                    <span className="bar" aria-hidden="true">
+                      <span style={{ width: `${Math.round(rate * 100)}%`, background: cellColor(rate, baseline) }} />
+                    </span>
+                    <span className="rate">{pct(rate)}</span>
+                  </PartnerRow>
+                );
+              })
+            )}
+            <Hint>Середнє по лізі {pct(baseline)}. Повна карта всіх пар — на комп'ютері.</Hint>
+          </Card>
+        </MobileOnly>
+      )}
+
+      {matrixPlayers.length > 1 && (
+        <DesktopOnly>
         <Card>
           <Subtitle>Карта: % перемог разом</Subtitle>
           <MatrixWrapper>
@@ -275,6 +378,7 @@ export const ChemistryPage: React.FC = () => {
             матчів разом
           </Legend>
         </Card>
+        </DesktopOnly>
       )}
     </Container>
   );

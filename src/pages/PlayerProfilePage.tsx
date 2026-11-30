@@ -13,7 +13,6 @@ import {
   Th,
   Td,
   Tr,
-  Badge,
 } from '@/components/UI';
 import { PlayerLink } from '@/components/PlayerLink';
 import { RatingChart } from '@/components/charts/RatingChart';
@@ -423,11 +422,10 @@ export const PlayerProfilePage: React.FC = () => {
                 <thead>
                   <tr>
                     <Th>День</Th>
-                    <Th>Команда</Th>
                     <Th style={{ textAlign: 'center' }}>В/Н/П</Th>
-                    <Th style={{ textAlign: 'center' }}>⚽</Th>
-                    <Th style={{ textAlign: 'center' }}>🅰️</Th>
-                    <Th style={{ textAlign: 'center' }}>⭐</Th>
+                    <Th style={{ textAlign: 'center' }} title="Голи">Г</Th>
+                    <Th style={{ textAlign: 'center' }} title="Асисти">А</Th>
+                    <Th style={{ textAlign: 'center' }} title="Рейтинг після дня">Рейт.</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -438,14 +436,14 @@ export const PlayerProfilePage: React.FC = () => {
                           {d.day.name}
                         </Link>
                         {d.day.mvpPlayerId === id && ' 🏅'}
-                        <div style={{ fontSize: '12px', color: '#8a8a7c' }}>{fmtDate(d.day.date)}</div>
-                      </Td>
-                      <Td>
-                        {d.teamIds.map(tid => (
-                          <Badge key={tid} $color={team(tid)?.color} style={{ marginRight: 4 }}>
-                            {team(tid)?.name ?? '?'}
-                          </Badge>
-                        ))}
+                        <div style={{ fontSize: '12px', color: '#8a8a7c', display: 'flex', flexWrap: 'wrap', gap: '4px 10px' }}>
+                          <span>{fmtDate(d.day.date)}</span>
+                          {d.teamIds.map(tid => (
+                            <span key={tid} style={{ color: team(tid)?.color, whiteSpace: 'nowrap' }}>
+                              ● {team(tid)?.name ?? '?'}
+                            </span>
+                          ))}
+                        </div>
                       </Td>
                       <Td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                         {d.s.wins}/{d.s.draws}/{d.s.losses}
@@ -455,10 +453,9 @@ export const PlayerProfilePage: React.FC = () => {
                       <Td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                         {d.rating ?? '—'}
                         {d.change !== undefined && d.change !== 0 && (
-                          <span style={{ fontSize: '12px', color: d.change > 0 ? '#fffce1' : '#ff8a7a' }}>
-                            {' '}
+                          <div style={{ fontSize: '12px', color: d.change > 0 ? '#fffce1' : '#ff8a7a' }}>
                             {d.change > 0 ? `+${d.change}` : d.change}
-                          </span>
+                          </div>
                         )}
                       </Td>
                     </Tr>

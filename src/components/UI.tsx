@@ -10,7 +10,7 @@ export const Container = styled.div`
   animation: ${fadeInUp} 0.35s ease;
 
   @media (max-width: 600px) {
-    padding: ${({ theme }) => theme.spacing.lg} 20px ${({ theme }) => theme.spacing.xl};
+    padding: ${({ theme }) => theme.spacing.lg} 16px ${({ theme }) => theme.spacing.xl};
   }
 `;
 
@@ -24,7 +24,7 @@ export const Card = styled.div<{ $variant?: 'default' | 'elevated' | 'glow' }>`
   overflow: hidden;
 
   @media (max-width: 600px) {
-    padding: 20px;
+    padding: 16px;
   }
 `;
 
@@ -202,8 +202,8 @@ export const TableWrapper = styled.div`
   scrollbar-width: thin;
 
   @media (max-width: 600px) {
-    margin: 0 -20px;
-    padding: 0 20px;
+    margin: 0 -16px;
+    padding: 0 16px;
   }
 `;
 
@@ -212,11 +212,9 @@ export const Table = styled.table`
   border-collapse: collapse;
   font-size: 16px;
   font-variant-numeric: tabular-nums;
-  min-width: 480px;
 
   @media (max-width: 600px) {
     font-size: 15px;
-    min-width: 400px;
   }
 `;
 

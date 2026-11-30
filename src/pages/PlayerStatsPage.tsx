@@ -65,24 +65,8 @@ const RankBadge = styled.span<{ $rank: number }>`
   font-weight: 700;
   font-size: 13px;
   
-  ${({ $rank, theme }) => {
-    if ($rank === 1) return `
-      background: linear-gradient(135deg, #fbbf24 0%, #ffc933 100%);
-      color: #78350f;
-    `;
-    if ($rank === 2) return `
-      background: linear-gradient(135deg, #d1d5db 0%, #9ca3af 100%);
-      color: #1f2937;
-    `;
-    if ($rank === 3) return `
-      background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
-      color: #0e100f;
-    `;
-    return `
-      background: ${theme.colors.backgroundSecondary};
-      color: ${theme.colors.text.secondary};
-    `;
-  }}
+  background: ${({ $rank, theme }) => ($rank === 1 ? theme.colors.primary : 'transparent')};
+  color: ${({ $rank, theme }) => ($rank === 1 ? theme.colors.onPrimary : $rank <= 3 ? theme.colors.text.primary : theme.colors.text.secondary)};
 `;
 
 // Player info cell
@@ -112,6 +96,40 @@ const PlayerAvatar = styled.div<{ $rank: number }>`
     outline-offset: 2px;
     animation: ${pulse} 2s ease-in-out infinite;
   `}
+`;
+
+// Compact on phones: no avatar, tight cells, the wide "По командах" column hidden
+const StatsTable = styled(Table)`
+  min-width: 0;
+
+  @media (max-width: 600px) {
+    font-size: 14px;
+
+    th,
+    td {
+      padding: 10px 3px;
+    }
+    th {
+      font-size: 12px;
+    }
+    .avatar,
+    .wide {
+      display: none;
+    }
+    .name {
+      font-size: 15px;
+      line-height: 1.2;
+    }
+    .rank {
+      width: 28px;
+    }
+    /* coefficient pills become plain numbers */
+    td > span[class] {
+      padding-left: 0;
+      padding-right: 0;
+      background: transparent;
+    }
+  }
 `;
 
 const PlayerName = styled.span`
@@ -216,10 +234,18 @@ const ProgressBar = styled.div<{ $value: number; $color: string }>`
 
 // Win/Draw/Loss mini stats
 const WDLStats = styled.div`
-  display: flex;
-  gap: 8px;
-  font-size: 12px;
+  display: inline-flex;
+  justify-content: center;
+  gap: 4px;
+  font-size: 14px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  > span + span::before {
+    content: '–';
+    margin-right: 4px;
+    color: ${({ theme }) => theme.colors.border};
+  }
 `;
 
 const WDLItem = styled.span<{ $type: 'win' | 'draw' | 'loss' }>`
@@ -375,16 +401,16 @@ export const PlayerStatsPage: React.FC = () => {
           </EmptyState>
         ) : (
           <TableWrapper>
-            <Table>
+            <StatsTable>
               <thead>
                 <tr>
-                  <Th style={{ width: '50px' }}>#</Th>
+                  <Th className="rank" style={{ width: '50px' }}>#</Th>
                   <Th>Гравець</Th>
                   
                   {/* Rating view columns */}
                   {viewMode === 'rating' && (
                     <>
-                      <Th style={{ textAlign: 'center' }} title="Рейтинг Elo: росте за перемоги, падає за поразки. Перемога над сильнішими дає більше.">⭐ Рейтинг</Th>
+                      <Th style={{ textAlign: 'center' }} title="Рейтинг Elo: росте за перемоги, падає за поразки. Перемога над сильнішими дає більше.">Рейтинг</Th>
                       <Th style={{ textAlign: 'center' }} title="Зміна за останній ігровий день гравця">Зміна</Th>
                       <Th style={{ textAlign: 'center' }}>Пік</Th>
                       <Th style={{ textAlign: 'center' }}>Ігор</Th>
@@ -394,12 +420,12 @@ export const PlayerStatsPage: React.FC = () => {
                   {/* Goals view columns */}
                   {viewMode === 'goals' && (
                     <>
-                      <Th style={{ textAlign: 'center' }}>⚽ Голи</Th>
-                      <Th style={{ textAlign: 'center' }}>🅰️ Асисти</Th>
+                      <Th style={{ textAlign: 'center' }}>Голи</Th>
+                      <Th style={{ textAlign: 'center' }}>Пас</Th>
                       <Th style={{ textAlign: 'center' }} title="Голи + асисти">Г+П</Th>
                       <Th style={{ textAlign: 'center' }}>Ігор</Th>
-                      <Th style={{ textAlign: 'center' }}>Голів/гра</Th>
-                      <Th>По командах</Th>
+                      <Th style={{ textAlign: 'center' }}>Г/гра</Th>
+                      <Th className="wide">По командах</Th>
                     </>
                   )}
                   
@@ -407,7 +433,7 @@ export const PlayerStatsPage: React.FC = () => {
                   {viewMode === 'results' && (
                     <>
                       <Th style={{ textAlign: 'center' }}>В/Н/П</Th>
-                      <Th style={{ textAlign: 'center' }}>Вінрейт</Th>
+                      <Th style={{ textAlign: 'center' }} title="Відсоток перемог">%В</Th>
                       <Th style={{ textAlign: 'center' }}>Очки</Th>
                       <Th style={{ textAlign: 'center' }}>Сухі</Th>
                     </>
@@ -427,16 +453,16 @@ export const PlayerStatsPage: React.FC = () => {
               <tbody>
                 {rows.map((stat, index) => (
                   <Tr key={stat.playerId}>
-                    <Td>
+                    <Td className="rank">
                       <RankBadge $rank={index + 1}>{index + 1}</RankBadge>
                     </Td>
                     <Td>
                       <PlayerCell>
-                        <PlayerAvatar $rank={index + 1}>
+                        <PlayerAvatar className="avatar" $rank={index + 1}>
                           {getInitials(stat.playerName)}
                         </PlayerAvatar>
                         <div>
-                          <PlayerName><PlayerLink playerId={stat.playerId}>{stat.playerName}</PlayerLink></PlayerName>
+                          <PlayerName className="name"><PlayerLink playerId={stat.playerId}>{stat.playerName}</PlayerLink></PlayerName>
                           <div style={{ fontSize: '12px', color: '#8a8a7c' }}>
                             {stat.gameDaysPlayed} днів
                           </div>
@@ -461,7 +487,7 @@ export const PlayerStatsPage: React.FC = () => {
                             <StatNumber $variant="goals">{r.rating}</StatNumber>
                             {r.provisional && (
                               <div style={{ fontSize: '11px', color: '#8a8a7c' }} title="Мало матчів, рейтинг ще калібрується">
-                                калібрування
+                                нов.
                               </div>
                             )}
                           </Td>
@@ -507,7 +533,7 @@ export const PlayerStatsPage: React.FC = () => {
                             {stat.goalsPerMatch.toFixed(2)}
                           </CoefficientBadge>
                         </Td>
-                        <Td>
+                        <Td className="wide">
                           <GoalsBadges>
                             {Object.entries(stat.goalsByTeam).length > 0 ? (
                               Object.entries(stat.goalsByTeam).map(([teamId, goals]) => (
@@ -527,10 +553,10 @@ export const PlayerStatsPage: React.FC = () => {
                     {viewMode === 'results' && (
                       <>
                         <Td style={{ textAlign: 'center' }}>
-                          <WDLStats>
-                            <WDLItem $type="win">{stat.wins}В</WDLItem>
-                            <WDLItem $type="draw">{stat.draws}Н</WDLItem>
-                            <WDLItem $type="loss">{stat.losses}П</WDLItem>
+                          <WDLStats title={`${stat.wins} перемог, ${stat.draws} нічиїх, ${stat.losses} поразок`}>
+                            <WDLItem $type="win">{stat.wins}</WDLItem>
+                            <WDLItem $type="draw">{stat.draws}</WDLItem>
+                            <WDLItem $type="loss">{stat.losses}</WDLItem>
                           </WDLStats>
                         </Td>
                         <Td style={{ textAlign: 'center' }}>
@@ -590,7 +616,7 @@ export const PlayerStatsPage: React.FC = () => {
                   </Tr>
                 ))}
               </tbody>
-            </Table>
+            </StatsTable>
           </TableWrapper>
         )}
       </Card>

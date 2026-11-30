@@ -70,6 +70,39 @@ const Muted = styled.div`
   color: ${({ theme }) => theme.colors.text.secondary};
 `;
 
+/** On phones each row becomes a small card (no horizontal scroll). */
+const StackTable = styled(Table)`
+  @media (max-width: 600px) {
+    thead {
+      display: none;
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+    }
+    tr:last-child {
+      border-bottom: none;
+    }
+    td {
+      display: block;
+      padding: 0;
+      border: none;
+      text-align: left !important;
+    }
+    /* first cell (name/day) takes the full row */
+    td:first-child {
+      flex: 1 1 100%;
+    }
+    select {
+      min-width: 0 !important;
+    }
+  }
+`;
+
 type AdminTab = 'users' | 'seasons' | 'lineups';
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -150,7 +183,7 @@ const UsersTab: React.FC = () => {
         </EmptyState>
       ) : (
         <TableWrapper>
-          <Table>
+          <StackTable>
             <thead>
               <tr>
                 <Th>Користувач</Th>
@@ -218,7 +251,7 @@ const UsersTab: React.FC = () => {
                 );
               })}
             </tbody>
-          </Table>
+          </StackTable>
         </TableWrapper>
       )}
     </Card>
@@ -340,7 +373,7 @@ const SeasonsTab: React.FC = () => {
           </EmptyState>
         ) : (
           <TableWrapper>
-            <Table>
+            <StackTable>
               <thead>
                 <tr>
                   <Th>Назва</Th>
@@ -376,7 +409,7 @@ const SeasonsTab: React.FC = () => {
                   </Tr>
                 ))}
               </tbody>
-            </Table>
+            </StackTable>
           </TableWrapper>
         )}
       </Card>
@@ -411,7 +444,7 @@ const LineupsTab: React.FC = () => {
         </EmptyState>
       ) : (
         <TableWrapper>
-          <Table>
+          <StackTable>
             <thead>
               <tr>
                 <Th>День</Th>
@@ -446,7 +479,7 @@ const LineupsTab: React.FC = () => {
                 </Tr>
               ))}
             </tbody>
-          </Table>
+          </StackTable>
         </TableWrapper>
       )}
       {played.length > 0 && (
