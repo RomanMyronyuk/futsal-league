@@ -7,11 +7,8 @@ import { Container, Button, SectionLabel, EmptyState } from '@/components/UI';
 import {
   CounterChip,
   daysWord,
-  fmtMatchTime,
   GameDayCard,
   HeroMatch,
-  MatchList,
-  MatchRow,
   matchesWord,
 } from '@/components/Scoreboard';
 import { BibIcon, DuoIcon, PlusIcon } from '@/components/Icons';
@@ -169,11 +166,11 @@ export const GameDaysList: React.FC = () => {
     () =>
       days
         .flatMap(d => [...d.matches].sort((a, b) => b.timestamp - a.timestamp).map(m => ({ m, day: d })))
-        .slice(0, 6),
+        .slice(0, 1),
     [days]
   );
   const liveDay = days.find(d => d.liveMatch);
-  const [last, ...rest] = recent;
+  const last = recent[0];
 
   // "Записати матч": today's game day if it exists, otherwise create one
   const today = new Date().toISOString().slice(0, 10);
@@ -233,27 +230,6 @@ export const GameDaysList: React.FC = () => {
           </RoundLink>
         </Actions>
       </Hero>
-
-      {rest.length > 0 && (
-        <Section>
-          <SectionHead>
-            <SectionLabel>Останні матчі</SectionLabel>
-            {last && <Link to={`/game-day/${last.day.id}`}>Усі</Link>}
-          </SectionHead>
-          <MatchList>
-            {rest.map(({ m, day }) => (
-              <MatchRow
-                key={m.id}
-                match={m}
-                team1={team(m.team1Id)}
-                team2={team(m.team2Id)}
-                caption={fmtMatchTime(m.timestamp)}
-                onClick={() => navigate(`/game-day/${day.id}`)}
-              />
-            ))}
-          </MatchList>
-        </Section>
-      )}
 
       <Section>
         <SectionHead>
