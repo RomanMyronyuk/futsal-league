@@ -254,12 +254,13 @@ const CoefficientBadge = styled.span<{ $value: number }>`
   }};
 `;
 
-type ViewMode = 'goals' | 'results' | 'coefficients';
+type ViewMode = 'rating' | 'goals' | 'results' | 'coefficients';
 
 export const PlayerStatsPage: React.FC = () => {
-  const { getPlayerStats, teams } = useApp();
+  const { getPlayerStats, teams, elo } = useApp();
   const playerStats = getPlayerStats();
-  const [viewMode, setViewMode] = useState<ViewMode>('goals');
+  const [viewMode, setViewMode] = useState<ViewMode>('rating');
+  const ratingOf = (playerId: string) => elo.ratings[playerId];
 
   // Get team name by ID
   const getTeamName = (teamId: string) =>
@@ -273,6 +274,14 @@ export const PlayerStatsPage: React.FC = () => {
   const activePlayerStats = playerStats.filter(
     stat => stat.totalMatches > 0 || stat.totalGoals > 0
   );
+
+  // Rating tab is ordered by Elo, the others keep the default (goals) order
+  const rows =
+    viewMode === 'rating'
+      ? [...activePlayerStats].sort(
+          (a, b) => (ratingOf(b.playerId)?.rating ?? 0) - (ratingOf(a.playerId)?.rating ?? 0)
+        )
+      : activePlayerStats;
 
   // Get initials for avatar
   const getInitials = (name: string) => {
@@ -338,6 +347,9 @@ export const PlayerStatsPage: React.FC = () => {
       <Card>
         {/* View mode tabs */}
         <ViewTabs>
+          <ViewTab $active={viewMode === 'rating'} onClick={() => setViewMode('rating')}>
+            ⭐ Рейтинг
+          </ViewTab>
           <ViewTab $active={viewMode === 'goals'} onClick={() => setViewMode('goals')}>
             ⚽ Голи
           </ViewTab>
@@ -362,6 +374,16 @@ export const PlayerStatsPage: React.FC = () => {
                   <Th style={{ width: '50px' }}>#</Th>
                   <Th>Гравець</Th>
                   
+                  {/* Rating view columns */}
+                  {viewMode === 'rating' && (
+                    <>
+                      <Th style={{ textAlign: 'center' }} title="Рейтинг Elo: росте за перемоги, падає за поразки. Перемога над сильнішими дає більше.">⭐ Рейтинг</Th>
+                      <Th style={{ textAlign: 'center' }} title="Зміна за останній ігровий день гравця">Зміна</Th>
+                      <Th style={{ textAlign: 'center' }}>Пік</Th>
+                      <Th style={{ textAlign: 'center' }}>Ігор</Th>
+                    </>
+                  )}
+
                   {/* Goals view columns */}
                   {viewMode === 'goals' && (
                     <>
@@ -396,7 +418,7 @@ export const PlayerStatsPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {activePlayerStats.map((stat, index) => (
+                {rows.map((stat, index) => (
                   <Tr key={stat.playerId}>
                     <Td>
                       <RankBadge $rank={index + 1}>{index + 1}</RankBadge>
@@ -415,6 +437,45 @@ export const PlayerStatsPage: React.FC = () => {
                       </PlayerCell>
                     </Td>
                     
+                    {/* Rating view data */}
+                    {viewMode === 'rating' && (() => {
+                      const r = ratingOf(stat.playerId);
+                      if (!r) {
+                        return (
+                          <>
+                            <Td style={{ textAlign: 'center' }}><NoDataPlaceholder>—</NoDataPlaceholder></Td>
+                            <Td /><Td /><Td style={{ textAlign: 'center' }}>{stat.totalMatches}</Td>
+                          </>
+                        );
+                      }
+                      return (
+                        <>
+                          <Td style={{ textAlign: 'center' }}>
+                            <StatNumber $variant="goals">{r.rating}</StatNumber>
+                            {r.provisional && (
+                              <div style={{ fontSize: '11px', color: '#64748b' }} title="Мало матчів, рейтинг ще калібрується">
+                                калібрування
+                              </div>
+                            )}
+                          </Td>
+                          <Td style={{ textAlign: 'center' }}>
+                            <StatNumber
+                              $size="sm"
+                              $variant={r.lastChange > 0 ? 'wins' : r.lastChange < 0 ? 'losses' : 'default'}
+                            >
+                              {r.lastChange > 0 ? `▲ ${r.lastChange}` : r.lastChange < 0 ? `▼ ${-r.lastChange}` : '—'}
+                            </StatNumber>
+                          </Td>
+                          <Td style={{ textAlign: 'center' }}>
+                            <StatNumber $size="sm">{r.peak}</StatNumber>
+                          </Td>
+                          <Td style={{ textAlign: 'center' }}>
+                            <StatNumber $variant="matches" $size="sm">{stat.totalMatches}</StatNumber>
+                          </Td>
+                        </>
+                      );
+                    })()}
+
                     {/* Goals view data */}
                     {viewMode === 'goals' && (
                       <>

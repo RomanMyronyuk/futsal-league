@@ -12,6 +12,7 @@ import { db } from '@/config/firebase';
 import { Team, Player, GameDay, Match, PlayerStats, TeamDayStats } from '@/types';
 import { computePlayerStats, computeTeamDayStats } from '@/lib/stats';
 import { newId } from '@/lib/id';
+import { computeElo, EloResult } from '@/lib/elo';
 import { AchievementEvent, computeAchievementEvents } from '@/lib/achievements';
 
 interface AppContextType {
@@ -52,6 +53,7 @@ interface AppContextType {
   getTeamDayStats: (gameDayId: string) => TeamDayStats[];
   getPlayerStats: () => PlayerStats[];
   achievementEvents: AchievementEvent[];
+  elo: EloResult;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -255,6 +257,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Statistics (memoized: recomputed only when data changes)
   const playerStats = useMemo(() => computePlayerStats(players, gameDays), [players, gameDays]);
 
+  const elo = useMemo(() => computeElo(gameDays), [gameDays]);
   const achievementEvents = useMemo(() => computeAchievementEvents(gameDays), [gameDays]);
 
   const getTeamDayStats = (gameDayId: string): TeamDayStats[] => {
@@ -289,6 +292,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     getTeamDayStats,
     getPlayerStats,
     achievementEvents,
+    elo,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
