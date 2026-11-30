@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import styled, { css, keyframes } from 'styled-components';
 import { useApp } from '@/context/AppContext';
@@ -7,23 +7,22 @@ import { Container, Card, Subtitle, Button, Select, Label, FormGroup, EmptyState
 import { Goal, LiveMatch, Player } from '@/types';
 import { getPlayerTeamAtTime, sortMatches } from '@/lib/stats';
 import {
-  addLiveGoal,
   formatClock,
   goalMinute,
   liveElapsedMs,
   newLiveMatch,
-  pauseLive,
-  resumeLive,
   suggestNextMatch,
-  undoLastGoal,
   RotationMode,
   ROTATION_LABELS,
+  crossedSignals,
 } from '@/lib/live';
 import { newId } from '@/lib/id';
+import { playOneMinuteSignal, playTimeUpSignal, unlockAudio } from '@/lib/signals';
 
 const DURATIONS = [5, 6, 7, 8, 10, 12, 15];
 const DURATION_KEY = 'futsal-league:live-duration';
 const ROTATION_KEY = 'futsal-league:live-rotation';
+const SIGNALS_KEY = 'futsal-league:live-signals';
 
 // --- hooks -------------------------------------------------------------------
 
@@ -113,8 +112,7 @@ const TeamName = styled.div<{ $color: string }>`
   padding: 10px 8px;
   border-radius: ${({ theme }) => theme.borderRadius.md};
   background: ${({ $color }) => $color};
-  color: white;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  color: #0e100f;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -168,13 +166,11 @@ const BigButton = styled.button<{ $color?: string }>`
   border: none;
   border-radius: ${({ theme }) => theme.borderRadius.lg};
   background: ${({ $color, theme }) => $color ?? theme.colors.primary};
-  color: white;
+  color: #0e100f;
   font-size: 20px;
   font-weight: 800;
   font-family: ${({ theme }) => theme.typography.heading};
   cursor: pointer;
-  box-shadow: ${({ theme }) => theme.shadows.md};
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   touch-action: manipulation;
 
   &:active {
@@ -296,7 +292,7 @@ type Picker = { teamId: string; step: 'scorer' } | { teamId: string; step: 'assi
 
 export const LivePage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
-  const { getGameDay, teams, players, updateLiveMatch, finishLiveMatch } = useApp();
+  const { getGameDay, teams, players, live: liveOps } = useApp();
   const { isAdmin } = useAuth();
   const gameDay = getGameDay(id);
   const live = gameDay?.liveMatch ?? null;
@@ -304,8 +300,48 @@ export const LivePage: React.FC = () => {
   const now = useNow(!!live && live.runningSince !== null);
   useWakeLock(!!live && isAdmin);
 
+  // --- Timer signals (only on the admin's device that runs the match) ---
+  const [signalsOn, setSignalsOnState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIGNALS_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const setSignalsOn = (on: boolean) => {
+    setSignalsOnState(on);
+    if (on) unlockAudio();
+    try {
+      localStorage.setItem(SIGNALS_KEY, on ? 'on' : 'off');
+    } catch {
+      // not remembered, fine
+    }
+  };
+
+  // Browsers allow sound only after a tap: any tap on this page unlocks it
+  useEffect(() => {
+    if (!isAdmin) return;
+    document.addEventListener('pointerdown', unlockAudio);
+    return () => document.removeEventListener('pointerdown', unlockAudio);
+  }, [isAdmin]);
+
+  const remainingMs = live ? live.durationMin * 60000 - liveElapsedMs(live, now) : null;
+  const prevRemaining = useRef<{ startedAt: number; ms: number } | null>(null);
+  useEffect(() => {
+    if (!live || remainingMs === null) {
+      prevRemaining.current = null;
+      return;
+    }
+    const prev = prevRemaining.current;
+    prevRemaining.current = { startedAt: live.startedAt, ms: remainingMs };
+    // first tick of this match on this device: just remember, don't fire
+    if (!prev || prev.startedAt !== live.startedAt || !isAdmin || !signalsOn) return;
+    crossedSignals(prev.ms, remainingMs, live.durationMin).forEach(signal =>
+      signal === 'one-minute' ? playOneMinuteSignal() : playTimeUpSignal()
+    );
+  }, [live, remainingMs, isAdmin, signalsOn]);
+
   const [picker, setPicker] = useState<Picker | null>(null);
-  const [busy, setBusy] = useState(false);
   const [rotation, setRotationState] = useState<RotationMode>(() => {
     try {
       return (localStorage.getItem(ROTATION_KEY) as RotationMode) === 'winner-stays' ? 'winner-stays' : 'round-robin';
@@ -331,14 +367,21 @@ export const LivePage: React.FC = () => {
 
   const team = (tid: string) => teams.find(t => t.id === tid);
   const teamName = (tid: string) => team(tid)?.name ?? '?';
-  const teamColor = (tid: string) => team(tid)?.color ?? '#64748b';
+  const teamColor = (tid: string) => team(tid)?.color ?? '#8a8a7c';
   const playerName = (pid: string) => players.find(p => p.id === pid)?.name ?? '?';
 
-  // Teams taking part today: those with players assigned (all teams if nobody is assigned)
+  // Teams taking part today: with players assigned OR that already played today
+  // (line-ups are often partial). All teams if that leaves fewer than two.
   const dayTeamIds = useMemo(() => {
     if (!gameDay) return [];
-    const withPlayers = teams.filter(t => gameDay.playerTeamAssignments.some(pa => pa.teamId === t.id)).map(t => t.id);
-    return withPlayers.length >= 2 ? withPlayers : teams.map(t => t.id);
+    const playing = teams
+      .filter(
+        t =>
+          gameDay.playerTeamAssignments.some(pa => pa.teamId === t.id) ||
+          gameDay.matches.some(m => m.team1Id === t.id || m.team2Id === t.id)
+      )
+      .map(t => t.id);
+    return playing.length >= 2 ? playing : teams.map(t => t.id);
   }, [gameDay, teams]);
 
   const suggestion = gameDay ? suggestNextMatch(gameDay, dayTeamIds, rotation, teamName) : null;
@@ -366,42 +409,39 @@ export const LivePage: React.FC = () => {
     );
   }
 
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    try {
-      await fn();
-    } finally {
-      setBusy(false);
-    }
+  // Optimistic: the write is applied to the local cache at once and the screen updates
+  // immediately; we don't wait for the server (errors are reported by the context).
+  const fire = (op: Promise<unknown>) => {
+    op.catch(() => {});
   };
 
   const start = () => {
+    if (live) return; // double tap / already started on another phone
     try {
       localStorage.setItem(DURATION_KEY, String(duration));
     } catch {
       // not remembered, fine
     }
-    return run(() =>
-      updateLiveMatch(gameDay.id, current => current ?? newLiveMatch(team1Id, team2Id, duration, Date.now()))
-    );
+    fire(liveOps.start(gameDay.id, newLiveMatch(team1Id, team2Id, duration, Date.now())));
   };
 
   const recordGoal = (teamId: string, scorerId: string, assistId?: string) => {
     setPicker(null);
-    const at = Date.now();
-    return run(() =>
-      updateLiveMatch(gameDay.id, current => {
-        if (!current) return current;
-        const goal: Goal = {
-          id: newId(),
-          playerId: scorerId,
-          teamId,
-          minute: goalMinute(current, at),
-          ...(assistId ? { assistPlayerId: assistId } : {}),
-        };
-        return addLiveGoal(current, goal);
-      })
-    );
+    if (!live) return;
+    const goal: Goal = {
+      id: newId(),
+      playerId: scorerId,
+      teamId,
+      minute: goalMinute(live, Date.now()),
+      ...(assistId ? { assistPlayerId: assistId } : {}),
+    };
+    fire(liveOps.addGoal(gameDay.id, goal, teamId === live.team1Id ? 1 : 2));
+  };
+
+  const undoGoal = () => {
+    const last = live?.goals[live.goals.length - 1];
+    if (!live || !last) return;
+    fire(liveOps.removeGoal(gameDay.id, last, last.teamId === live.team1Id ? 1 : 2));
   };
 
   const playersAtKickoff = (lm: LiveMatch, teamId: string): Player[] =>
@@ -474,9 +514,9 @@ export const LivePage: React.FC = () => {
             <BigButton
               style={{ width: '100%' }}
               onClick={start}
-              disabled={busy || !team1Id || !team2Id || team1Id === team2Id}
+              disabled={!team1Id || !team2Id || team1Id === team2Id}
             >
-              ▶️ Почати матч
+              Почати матч
             </BigButton>
           </Card>
         ) : (
@@ -545,29 +585,37 @@ export const LivePage: React.FC = () => {
         {isAdmin && (
           <>
             <GoalButtons>
-              <BigButton $color={teamColor(live.team1Id)} onClick={() => setPicker({ teamId: live.team1Id, step: 'scorer' })} disabled={busy}>
+              <BigButton $color={teamColor(live.team1Id)} onClick={() => setPicker({ teamId: live.team1Id, step: 'scorer' })} >
                 ⚽ Гол {teamName(live.team1Id)}
               </BigButton>
-              <BigButton $color={teamColor(live.team2Id)} onClick={() => setPicker({ teamId: live.team2Id, step: 'scorer' })} disabled={busy}>
+              <BigButton $color={teamColor(live.team2Id)} onClick={() => setPicker({ teamId: live.team2Id, step: 'scorer' })} >
                 ⚽ Гол {teamName(live.team2Id)}
               </BigButton>
             </GoalButtons>
             <Controls>
               {paused ? (
-                <Button $variant="secondary" onClick={() => run(() => updateLiveMatch(gameDay.id, c => c && resumeLive(c, Date.now())))}>
+                <Button $variant="secondary" onClick={() => fire(liveOps.resume(gameDay.id, Date.now()))}>
                   ▶️ Продовжити
                 </Button>
               ) : (
-                <Button $variant="secondary" onClick={() => run(() => updateLiveMatch(gameDay.id, c => c && pauseLive(c, Date.now())))}>
+                <Button $variant="secondary" onClick={() => fire(liveOps.pause(gameDay.id, liveElapsedMs(live, Date.now())))}>
                   ⏸ Пауза
                 </Button>
               )}
               <Button
                 $variant="ghost"
-                disabled={live.goals.length === 0 || busy}
-                onClick={() => run(() => updateLiveMatch(gameDay.id, c => c && undoLastGoal(c)))}
+                disabled={live.goals.length === 0}
+                onClick={undoGoal}
               >
                 ↶ Скасувати гол
+              </Button>
+              <Button
+                $variant="ghost"
+                aria-pressed={signalsOn}
+                title="Сигнал за 1 хвилину до кінця і фінальний свисток"
+                onClick={() => setSignalsOn(!signalsOn)}
+              >
+                {signalsOn ? '🔔 Сигнали' : '🔕 Без сигналів'}
               </Button>
             </Controls>
           </>
@@ -595,15 +643,13 @@ export const LivePage: React.FC = () => {
         <Card>
           <ButtonGroupWide>
             <BigButton
-              onClick={() => window.confirm(`Завершити матч з рахунком ${live.score1}:${live.score2}?`) && run(() => finishLiveMatch(gameDay.id))}
-              disabled={busy}
+              onClick={() => window.confirm(`Завершити матч з рахунком ${live.score1}:${live.score2}?`) && fire(liveOps.finish(gameDay.id, live))}
             >
               🏁 Завершити матч
             </BigButton>
             <Button
               $variant="ghost"
-              onClick={() => window.confirm('Скасувати матч? Рахунок і голи не збережуться.') && run(() => updateLiveMatch(gameDay.id, () => null))}
-              disabled={busy}
+              onClick={() => window.confirm('Скасувати матч? Рахунок і голи не збережуться.') && fire(liveOps.cancel(gameDay.id))}
             >
               ✕ Скасувати матч
             </Button>
@@ -616,7 +662,7 @@ export const LivePage: React.FC = () => {
           <SheetBody onClick={e => e.stopPropagation()} role="dialog" aria-label="Гол">
             {picker.step === 'scorer' ? (
               <>
-                <Subtitle style={{ marginBottom: 0 }}>⚽ Хто забив за «{teamName(picker.teamId)}»?</Subtitle>
+                <Subtitle style={{ marginBottom: 0 }}>Хто забив за «{teamName(picker.teamId)}»?</Subtitle>
                 <Chips>
                   {playersAtKickoff(live, picker.teamId).map(p => (
                     <Chip key={p.id} onClick={() => setPicker({ teamId: picker.teamId, step: 'assist', scorerId: p.id })}>
@@ -659,6 +705,4 @@ const ButtonGroupWide = styled.div`
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* keep the floating connection badge from covering "Скасувати матч" */
-  padding-bottom: 56px;
 `;

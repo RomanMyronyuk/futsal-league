@@ -50,6 +50,7 @@ export interface GameDay {
   isActive: boolean; // чи це поточний активний день
   mvpPlayerId?: string; // найкращий гравець дня (призначає адмін)
   liveMatch?: LiveMatch | null; // матч, що йде зараз (live-режим)
+  finishedAt?: number | null; // коли адмін завершив день (результати прогнозів публікуються одразу)
 }
 
 // Матч, що триває зараз. Після завершення стає звичайним Match.

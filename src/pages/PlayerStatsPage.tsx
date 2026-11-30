@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { PlayerLink } from '@/components/PlayerLink';
+import { PlayerLink, TwoLineName } from '@/components/PlayerLink';
 import { SeasonSelector } from '@/components/SeasonSelector';
 import { AwardsCard } from '@/components/AwardsCard';
 import { useSeasonData } from '@/hooks/useSeasonData';
@@ -22,8 +22,8 @@ import styled, { keyframes, css } from 'styled-components';
 
 // Pulse animation for top scorer
 const pulse = keyframes`
-  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
-  50% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+  0%, 100% { outline-color: rgba(255, 252, 225, 0.35); }
+  50% { outline-color: rgba(255, 252, 225, 0); }
 `;
 
 // Goals badges container
@@ -65,25 +65,8 @@ const RankBadge = styled.span<{ $rank: number }>`
   font-weight: 700;
   font-size: 13px;
   
-  ${({ $rank, theme }) => {
-    if ($rank === 1) return `
-      background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
-      color: #78350f;
-      box-shadow: 0 2px 8px rgba(251, 191, 36, 0.4);
-    `;
-    if ($rank === 2) return `
-      background: linear-gradient(135deg, #d1d5db 0%, #9ca3af 100%);
-      color: #1f2937;
-    `;
-    if ($rank === 3) return `
-      background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
-      color: white;
-    `;
-    return `
-      background: ${theme.colors.backgroundSecondary};
-      color: ${theme.colors.text.secondary};
-    `;
-  }}
+  background: ${({ $rank, theme }) => ($rank === 1 ? theme.colors.primary : 'transparent')};
+  color: ${({ $rank, theme }) => ($rank === 1 ? theme.colors.onPrimary : $rank <= 3 ? theme.colors.text.primary : theme.colors.text.secondary)};
 `;
 
 // Player info cell
@@ -97,19 +80,56 @@ const PlayerAvatar = styled.div<{ $rank: number }>`
   width: 40px;
   height: 40px;
   border-radius: ${({ theme }) => theme.borderRadius.full};
-  background: ${({ theme }) => theme.colors.gradients.primary};
+  background: ${({ theme }) => theme.colors.secondary};
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
   font-size: 14px;
-  color: white;
+  color: ${({ theme }) => theme.colors.text.primary};
+  font-style: italic;
   text-transform: uppercase;
   flex-shrink: 0;
   
   ${({ $rank }) => $rank === 1 && css`
+    outline: 3px solid rgba(255, 252, 225, 0.35);
+    outline-offset: 2px;
     animation: ${pulse} 2s ease-in-out infinite;
   `}
+`;
+
+// Compact on phones: no avatar, tight cells, the wide "По командах" column hidden
+const StatsTable = styled(Table)`
+  min-width: 0;
+
+  @media (max-width: 600px) {
+    font-size: 14px;
+
+    th,
+    td {
+      padding: 10px 3px;
+    }
+    th {
+      font-size: 12px;
+    }
+    .avatar,
+    .wide {
+      display: none;
+    }
+    .name {
+      font-size: 15px;
+      line-height: 1.2;
+    }
+    .rank {
+      width: 28px;
+    }
+    /* coefficient pills become plain numbers */
+    td > span[class] {
+      padding-left: 0;
+      padding-right: 0;
+      background: transparent;
+    }
+  }
 `;
 
 const PlayerName = styled.span`
@@ -126,16 +146,12 @@ const StatsGrid = styled.div`
 `;
 
 const StatCard = styled.div<{ $variant?: 'primary' | 'secondary' }>`
-  background: ${({ theme, $variant }) => 
-    $variant === 'primary' ? theme.colors.gradients.primary : theme.colors.surface};
-  border: 1px solid ${({ theme, $variant }) => 
-    $variant === 'primary' ? 'transparent' : theme.colors.border};
+  background: ${({ theme }) => theme.colors.surface};
   border-radius: ${({ theme }) => theme.borderRadius.lg};
   padding: ${({ theme }) => theme.spacing.lg};
   text-align: center;
   
   ${({ $variant }) => $variant === 'primary' && `
-    box-shadow: 0 4px 20px rgba(34, 197, 94, 0.3);
   `}
   
   .stat-icon {
@@ -147,17 +163,15 @@ const StatCard = styled.div<{ $variant?: 'primary' | 'secondary' }>`
     font-size: 28px;
     font-weight: 800;
     font-family: ${({ theme }) => theme.typography.heading};
-    color: ${({ $variant, theme }) => 
-      $variant === 'primary' ? 'white' : theme.colors.text.primary};
+    font-style: italic;
+    font-weight: 600;
+    color: ${({ theme }) => theme.colors.text.primary};
     line-height: 1;
   }
   
   .stat-label {
     font-size: 11px;
-    color: ${({ $variant, theme }) => 
-      $variant === 'primary' ? 'rgba(255,255,255,0.9)' : theme.colors.text.secondary};
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    color: ${({ theme }) => theme.colors.text.secondary};
     margin-top: ${({ theme }) => theme.spacing.xs};
   }
 `;
@@ -168,8 +182,10 @@ const NoDataPlaceholder = styled.span`
 `;
 
 // View toggle tabs
+// Four equal tabs that always fit the width (short labels on phones)
 const ViewTabs = styled.div`
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   background: ${({ theme }) => theme.colors.backgroundSecondary};
   padding: 4px;
@@ -178,7 +194,8 @@ const ViewTabs = styled.div`
 `;
 
 const ViewTab = styled.button<{ $active: boolean }>`
-  padding: 10px 20px;
+  min-height: 44px;
+  padding: 10px 8px;
   border: none;
   border-radius: ${({ theme }) => theme.borderRadius.sm};
   font-size: 14px;
@@ -187,14 +204,28 @@ const ViewTab = styled.button<{ $active: boolean }>`
   transition: all ${({ theme }) => theme.transitions.fast};
   font-family: ${({ theme }) => theme.typography.heading};
   
-  background: ${({ $active, theme }) => 
-    $active ? theme.colors.primary : 'transparent'};
-  color: ${({ $active, theme }) => 
-    $active ? 'white' : theme.colors.text.secondary};
-  
+  white-space: nowrap;
+  background: ${({ $active, theme }) => ($active ? theme.colors.secondary : 'transparent')};
+  color: ${({ $active, theme }) => ($active ? theme.colors.text.primary : theme.colors.text.secondary)};
+
   &:hover {
-    background: ${({ $active, theme }) => 
-      $active ? theme.colors.primary : theme.colors.surfaceHover};
+    color: ${({ theme }) => theme.colors.text.primary};
+  }
+
+  .short {
+    display: none;
+  }
+
+  @media (max-width: 600px) {
+    padding: 10px 2px;
+    font-size: 14px;
+
+    .full {
+      display: none;
+    }
+    .short {
+      display: inline;
+    }
   }
 `;
 
@@ -220,10 +251,18 @@ const ProgressBar = styled.div<{ $value: number; $color: string }>`
 
 // Win/Draw/Loss mini stats
 const WDLStats = styled.div`
-  display: flex;
-  gap: 8px;
-  font-size: 12px;
+  display: inline-flex;
+  justify-content: center;
+  gap: 4px;
+  font-size: 14px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  > span + span::before {
+    content: '–';
+    margin-right: 4px;
+    color: ${({ theme }) => theme.colors.border};
+  }
 `;
 
 const WDLItem = styled.span<{ $type: 'win' | 'draw' | 'loss' }>`
@@ -248,14 +287,14 @@ const CoefficientBadge = styled.span<{ $value: number }>`
   font-family: ${({ theme }) => theme.typography.heading};
   
   background: ${({ $value }) => {
-    if ($value >= 1) return 'rgba(34, 197, 94, 0.2)';
-    if ($value >= 0.5) return 'rgba(59, 130, 246, 0.2)';
-    return 'rgba(100, 116, 139, 0.2)';
+    if ($value >= 1) return 'rgba(255, 252, 225, 0.16)';
+    if ($value >= 0.5) return 'rgba(255, 252, 225, 0.08)';
+    return 'transparent';
   }};
   color: ${({ $value }) => {
-    if ($value >= 1) return '#22c55e';
-    if ($value >= 0.5) return '#3b82f6';
-    return '#94a3b8';
+    if ($value >= 1) return '#fffce1';
+    if ($value >= 0.5) return '#c9c7b4';
+    return '#8a8a7c';
   }};
 `;
 
@@ -278,7 +317,7 @@ export const PlayerStatsPage: React.FC = () => {
 
   // Get team color by ID
   const getTeamColor = (teamId: string) =>
-    teams.find(t => t.id === teamId)?.color || '#64748b';
+    teams.find(t => t.id === teamId)?.color || '#8a8a7c';
 
   // Filter players who have played at least one match or scored
   const activePlayerStats = playerStats.filter(
@@ -321,7 +360,7 @@ export const PlayerStatsPage: React.FC = () => {
 
       <AwardsCard
         awards={awards}
-        title={season ? `🏆 Нагороди сезону «${season.name}»` : '🏆 Нагороди за весь час'}
+        title={season ? `Нагороди сезону «${season.name}»` : 'Нагороди за весь час'}
         playerName={playerName}
       />
 
@@ -329,32 +368,26 @@ export const PlayerStatsPage: React.FC = () => {
       {activePlayerStats.length > 0 && (
         <StatsGrid>
           <StatCard $variant="primary">
-            <div className="stat-icon">⚽</div>
             <div className="stat-value">{totalGoals}</div>
             <div className="stat-label">Голів</div>
           </StatCard>
           <StatCard>
-            <div className="stat-icon">🅰️</div>
             <div className="stat-value">{totalAssists}</div>
             <div className="stat-label">Асистів</div>
           </StatCard>
           <StatCard>
-            <div className="stat-icon">🏆</div>
             <div className="stat-value">{totalMatches}</div>
             <div className="stat-label">Ігор</div>
           </StatCard>
           <StatCard>
-            <div className="stat-icon">👥</div>
             <div className="stat-value">{totalPlayers}</div>
             <div className="stat-label">Гравців</div>
           </StatCard>
           <StatCard>
-            <div className="stat-icon">📈</div>
             <div className="stat-value">{avgWinRate}%</div>
             <div className="stat-label">Сер. вінрейт</div>
           </StatCard>
           <StatCard>
-            <div className="stat-icon">🧤</div>
             <div className="stat-value">{totalCleanSheets}</div>
             <div className="stat-label">Сухих матчів</div>
           </StatCard>
@@ -365,16 +398,18 @@ export const PlayerStatsPage: React.FC = () => {
         {/* View mode tabs */}
         <ViewTabs>
           <ViewTab $active={viewMode === 'rating'} onClick={() => setViewMode('rating')}>
-            ⭐ Рейтинг
+            Рейтинг
           </ViewTab>
           <ViewTab $active={viewMode === 'goals'} onClick={() => setViewMode('goals')}>
-            ⚽ Голи
+            Голи
           </ViewTab>
           <ViewTab $active={viewMode === 'results'} onClick={() => setViewMode('results')}>
-            🏆 Результати
+            <span className="full">Результати</span>
+            <span className="short">В-Н-П</span>
           </ViewTab>
           <ViewTab $active={viewMode === 'coefficients'} onClick={() => setViewMode('coefficients')}>
-            📊 Коефіцієнти
+            <span className="full">Коефіцієнти</span>
+            <span className="short">Середні</span>
           </ViewTab>
         </ViewTabs>
 
@@ -385,16 +420,16 @@ export const PlayerStatsPage: React.FC = () => {
           </EmptyState>
         ) : (
           <TableWrapper>
-            <Table>
+            <StatsTable>
               <thead>
                 <tr>
-                  <Th style={{ width: '50px' }}>#</Th>
+                  <Th className="rank" style={{ width: '50px' }}>#</Th>
                   <Th>Гравець</Th>
                   
                   {/* Rating view columns */}
                   {viewMode === 'rating' && (
                     <>
-                      <Th style={{ textAlign: 'center' }} title="Рейтинг Elo: росте за перемоги, падає за поразки. Перемога над сильнішими дає більше.">⭐ Рейтинг</Th>
+                      <Th style={{ textAlign: 'center' }} title="Рейтинг Elo: росте за перемоги, падає за поразки. Перемога над сильнішими дає більше.">Рейтинг</Th>
                       <Th style={{ textAlign: 'center' }} title="Зміна за останній ігровий день гравця">Зміна</Th>
                       <Th style={{ textAlign: 'center' }}>Пік</Th>
                       <Th style={{ textAlign: 'center' }}>Ігор</Th>
@@ -404,12 +439,12 @@ export const PlayerStatsPage: React.FC = () => {
                   {/* Goals view columns */}
                   {viewMode === 'goals' && (
                     <>
-                      <Th style={{ textAlign: 'center' }}>⚽ Голи</Th>
-                      <Th style={{ textAlign: 'center' }}>🅰️ Асисти</Th>
+                      <Th style={{ textAlign: 'center' }}>Голи</Th>
+                      <Th style={{ textAlign: 'center' }}>Пас</Th>
                       <Th style={{ textAlign: 'center' }} title="Голи + асисти">Г+П</Th>
                       <Th style={{ textAlign: 'center' }}>Ігор</Th>
-                      <Th style={{ textAlign: 'center' }}>Голів/гра</Th>
-                      <Th>По командах</Th>
+                      <Th style={{ textAlign: 'center' }}>Г/гра</Th>
+                      <Th className="wide">По командах</Th>
                     </>
                   )}
                   
@@ -417,7 +452,7 @@ export const PlayerStatsPage: React.FC = () => {
                   {viewMode === 'results' && (
                     <>
                       <Th style={{ textAlign: 'center' }}>В/Н/П</Th>
-                      <Th style={{ textAlign: 'center' }}>Вінрейт</Th>
+                      <Th style={{ textAlign: 'center' }} title="Відсоток перемог">%В</Th>
                       <Th style={{ textAlign: 'center' }}>Очки</Th>
                       <Th style={{ textAlign: 'center' }}>Сухі</Th>
                     </>
@@ -437,17 +472,17 @@ export const PlayerStatsPage: React.FC = () => {
               <tbody>
                 {rows.map((stat, index) => (
                   <Tr key={stat.playerId}>
-                    <Td>
+                    <Td className="rank">
                       <RankBadge $rank={index + 1}>{index + 1}</RankBadge>
                     </Td>
                     <Td>
                       <PlayerCell>
-                        <PlayerAvatar $rank={index + 1}>
+                        <PlayerAvatar className="avatar" $rank={index + 1}>
                           {getInitials(stat.playerName)}
                         </PlayerAvatar>
                         <div>
-                          <PlayerName><PlayerLink playerId={stat.playerId}>{stat.playerName}</PlayerLink></PlayerName>
-                          <div style={{ fontSize: '12px', color: '#64748b' }}>
+                          <PlayerName className="name"><PlayerLink playerId={stat.playerId}><TwoLineName name={stat.playerName} /></PlayerLink></PlayerName>
+                          <div style={{ fontSize: '12px', color: '#8a8a7c' }}>
                             {stat.gameDaysPlayed} днів
                           </div>
                         </div>
@@ -470,8 +505,8 @@ export const PlayerStatsPage: React.FC = () => {
                           <Td style={{ textAlign: 'center' }}>
                             <StatNumber $variant="goals">{r.rating}</StatNumber>
                             {r.provisional && (
-                              <div style={{ fontSize: '11px', color: '#64748b' }} title="Мало матчів, рейтинг ще калібрується">
-                                калібрування
+                              <div style={{ fontSize: '11px', color: '#8a8a7c' }} title="Мало матчів, рейтинг ще калібрується">
+                                нов.
                               </div>
                             )}
                           </Td>
@@ -517,7 +552,7 @@ export const PlayerStatsPage: React.FC = () => {
                             {stat.goalsPerMatch.toFixed(2)}
                           </CoefficientBadge>
                         </Td>
-                        <Td>
+                        <Td className="wide">
                           <GoalsBadges>
                             {Object.entries(stat.goalsByTeam).length > 0 ? (
                               Object.entries(stat.goalsByTeam).map(([teamId, goals]) => (
@@ -537,10 +572,10 @@ export const PlayerStatsPage: React.FC = () => {
                     {viewMode === 'results' && (
                       <>
                         <Td style={{ textAlign: 'center' }}>
-                          <WDLStats>
-                            <WDLItem $type="win">{stat.wins}В</WDLItem>
-                            <WDLItem $type="draw">{stat.draws}Н</WDLItem>
-                            <WDLItem $type="loss">{stat.losses}П</WDLItem>
+                          <WDLStats title={`${stat.wins} перемог, ${stat.draws} нічиїх, ${stat.losses} поразок`}>
+                            <WDLItem $type="win">{stat.wins}</WDLItem>
+                            <WDLItem $type="draw">{stat.draws}</WDLItem>
+                            <WDLItem $type="loss">{stat.losses}</WDLItem>
                           </WDLStats>
                         </Td>
                         <Td style={{ textAlign: 'center' }}>
@@ -550,7 +585,7 @@ export const PlayerStatsPage: React.FC = () => {
                             </StatNumber>
                             <ProgressBar 
                               $value={stat.winRate} 
-                              $color={stat.winRate >= 50 ? '#22c55e' : '#64748b'} 
+                              $color={stat.winRate >= 50 ? '#fffce1' : '#8a8a7c'} 
                             />
                           </div>
                         </Td>
@@ -591,7 +626,7 @@ export const PlayerStatsPage: React.FC = () => {
                           >
                             {stat.goalDifference > 0 ? '+' : ''}{stat.goalDifference}
                           </StatNumber>
-                          <div style={{ fontSize: '11px', color: '#64748b' }}>
+                          <div style={{ fontSize: '11px', color: '#8a8a7c' }}>
                             {stat.teamGoalsFor}:{stat.teamGoalsAgainst}
                           </div>
                         </Td>
@@ -600,7 +635,7 @@ export const PlayerStatsPage: React.FC = () => {
                   </Tr>
                 ))}
               </tbody>
-            </Table>
+            </StatsTable>
           </TableWrapper>
         )}
       </Card>

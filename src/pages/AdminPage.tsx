@@ -45,8 +45,8 @@ const Tab = styled.button<{ $active: boolean }>`
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  background: ${({ $active, theme }) => ($active ? theme.colors.primary : 'transparent')};
-  color: ${({ $active, theme }) => ($active ? 'white' : theme.colors.text.secondary)};
+  background: ${({ $active, theme }) => ($active ? theme.colors.secondary : 'transparent')};
+  color: ${({ $active, theme }) => ($active ? theme.colors.text.primary : theme.colors.text.secondary)};
 `;
 
 const Hint = styled.p`
@@ -68,6 +68,39 @@ const RoleBadge = styled.span<{ $admin: boolean }>`
 const Muted = styled.div`
   font-size: 12px;
   color: ${({ theme }) => theme.colors.text.secondary};
+`;
+
+/** On phones each row becomes a small card (no horizontal scroll). */
+const StackTable = styled(Table)`
+  @media (max-width: 600px) {
+    thead {
+      display: none;
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+    }
+    tr:last-child {
+      border-bottom: none;
+    }
+    td {
+      display: block;
+      padding: 0;
+      border: none;
+      text-align: left !important;
+    }
+    /* first cell (name/day) takes the full row */
+    td:first-child {
+      flex: 1 1 100%;
+    }
+    select {
+      min-width: 0 !important;
+    }
+  }
 `;
 
 type AdminTab = 'users' | 'seasons' | 'lineups';
@@ -139,7 +172,7 @@ const UsersTab: React.FC = () => {
 
   return (
     <Card>
-      <Subtitle>👥 Користувачі ({users.length})</Subtitle>
+      <Subtitle>Користувачі ({users.length})</Subtitle>
       <Hint>
         Гравці реєструються самі через «Увійти → Реєстрація». Прив'яжіть акаунт до гравця, щоб у нього з'явився
         «Мій профіль». Права адміністратора дозволяють змінювати всі дані; свої права забрати не можна.
@@ -150,7 +183,7 @@ const UsersTab: React.FC = () => {
         </EmptyState>
       ) : (
         <TableWrapper>
-          <Table>
+          <StackTable>
             <thead>
               <tr>
                 <Th>Користувач</Th>
@@ -218,7 +251,7 @@ const UsersTab: React.FC = () => {
                 );
               })}
             </tbody>
-          </Table>
+          </StackTable>
         </TableWrapper>
       )}
     </Card>
@@ -282,7 +315,7 @@ const SeasonsTab: React.FC = () => {
     <>
       <Card>
         <Subtitle>{editingId ? '✏️ Редагувати сезон' : '🆕 Новий сезон'}</Subtitle>
-        <Hint>Сезон — це діапазон дат. Статистика, хімія, рекорди й нагороди фільтруються за вибраним сезоном.</Hint>
+        <Hint>Сезон — це діапазон дат. Статистика, дуети, рекорди й нагороди фільтруються за вибраним сезоном.</Hint>
         <ButtonGroup style={{ marginBottom: '16px' }}>
           <Button type="button" $variant="ghost" $size="sm" onClick={() => fillYear(year)}>
             {year} рік
@@ -310,9 +343,9 @@ const SeasonsTab: React.FC = () => {
             <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
           </FormGroup>
         </MobileStack>
-        {startDate && endDate && startDate > endDate && <Hint style={{ color: '#ef4444' }}>Кінець раніше за початок</Hint>}
+        {startDate && endDate && startDate > endDate && <Hint style={{ color: '#ff8a7a' }}>Кінець раніше за початок</Hint>}
         {overlaps.length > 0 && (
-          <Hint style={{ color: '#f59e0b' }}>⚠️ Перетинається з: {overlaps.map(s => s.name).join(', ')}</Hint>
+          <Hint style={{ color: '#ffc933' }}>⚠️ Перетинається з: {overlaps.map(s => s.name).join(', ')}</Hint>
         )}
         {valid && (
           <Hint>
@@ -332,7 +365,7 @@ const SeasonsTab: React.FC = () => {
       </Card>
 
       <Card>
-        <Subtitle>📅 Сезони ({seasons.length})</Subtitle>
+        <Subtitle>Сезони ({seasons.length})</Subtitle>
         {seasons.length === 0 ? (
           <EmptyState>
             <p>Сезонів ще немає</p>
@@ -340,7 +373,7 @@ const SeasonsTab: React.FC = () => {
           </EmptyState>
         ) : (
           <TableWrapper>
-            <Table>
+            <StackTable>
               <thead>
                 <tr>
                   <Th>Назва</Th>
@@ -376,7 +409,7 @@ const SeasonsTab: React.FC = () => {
                   </Tr>
                 ))}
               </tbody>
-            </Table>
+            </StackTable>
           </TableWrapper>
         )}
       </Card>
@@ -398,9 +431,9 @@ const LineupsTab: React.FC = () => {
 
   return (
     <Card>
-      <Subtitle>📋 Неповні склади</Subtitle>
+      <Subtitle>Неповні склади</Subtitle>
       <Hint>
-        Рейтинг і хімія рахуються лише для записаних гравців. Зараз у {badMatches} з {totalMatches} матчів
+        Рейтинг і статистика дуетів рахуються лише для записаних гравців. Зараз у {badMatches} з {totalMatches} матчів
         ({totalMatches ? Math.round((badMatches / totalMatches) * 100) : 0}%) невідомий склад однієї з команд. Доповніть
         склади днів нижче (почніть зверху — там найбільше пропусків): гравець, доданий у команду, вважається таким, що
         грав за неї весь день.
@@ -411,7 +444,7 @@ const LineupsTab: React.FC = () => {
         </EmptyState>
       ) : (
         <TableWrapper>
-          <Table>
+          <StackTable>
             <thead>
               <tr>
                 <Th>День</Th>
@@ -446,7 +479,7 @@ const LineupsTab: React.FC = () => {
                 </Tr>
               ))}
             </tbody>
-          </Table>
+          </StackTable>
         </TableWrapper>
       )}
       {played.length > 0 && (
@@ -472,7 +505,7 @@ export const AdminPage: React.FC = () => {
   return (
     <Container>
       <PageHeader>
-        <Title style={{ margin: 0 }}>⚙️ Адміністрування</Title>
+        <Title style={{ margin: 0 }}>Адміністрування</Title>
       </PageHeader>
       <Tabs>
         <Tab $active={tab === 'users'} onClick={() => setTab('users')}>

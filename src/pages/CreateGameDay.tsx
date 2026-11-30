@@ -63,14 +63,12 @@ const TeamHeader = styled.div<{ $color: string }>`
   gap: ${({ theme }) => theme.spacing.sm};
   padding: 10px 16px;
   background: ${({ $color }) => $color};
-  color: white;
+  color: #0e100f;
   font-weight: 700;
   font-size: 14px;
   border-radius: ${({ theme }) => theme.borderRadius.md};
   margin-bottom: ${({ theme }) => theme.spacing.md};
-  box-shadow: 0 2px 8px ${({ $color }) => `${$color}50`};
   font-family: ${({ theme }) => theme.typography.heading};
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 `;
 
 // Player count in header
@@ -132,8 +130,8 @@ const LineupWarning = styled.div`
   margin-top: ${({ theme }) => theme.spacing.lg};
   padding: 12px 16px;
   border-radius: ${({ theme }) => theme.borderRadius.md};
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(255, 201, 51, 0.4);
+  background: rgba(255, 201, 51, 0.08);
   font-size: 13px;
   color: ${({ theme }) => theme.colors.text.primary};
 
@@ -404,7 +402,7 @@ export const CreateGameDay: React.FC = () => {
     <Container>
       <PageHeader>
         <Title style={{ margin: 0 }}>
-          {isEditMode ? '✏️ Редагувати ігровий день' : '🆕 Створити ігровий день'}
+          {isEditMode ? 'Склад і назва' : 'Новий ігровий день'}
         </Title>
       </PageHeader>
 
@@ -450,7 +448,7 @@ export const CreateGameDay: React.FC = () => {
                     ↺ Як минулого разу
                   </Button>
                 )}
-                <Button type="button" onClick={handleAddPlayer} disabled={availablePlayersCount === 0}>
+                <Button type="button" $variant="secondary" onClick={handleAddPlayer} disabled={availablePlayersCount === 0}>
                   + Додати гравця
                 </Button>
               </ButtonGroup>
@@ -461,7 +459,7 @@ export const CreateGameDay: React.FC = () => {
             <BalancerCard>
               <BalancerTitle>⚖️ Автоподіл за рейтингом</BalancerTitle>
               <InfoText style={{ margin: 0 }}>
-                Відмітьте, хто прийшов: команди підберуться рівні за силою, а пари з дуже сильною «хімією» розведуться.
+                Відмітьте, хто прийшов: команди підберуться рівні за силою, а найсильніші дуети розведуться по різних командах.
               </InfoText>
 
               <ChipRow>
@@ -590,13 +588,13 @@ export const CreateGameDay: React.FC = () => {
                   <li key={w}>{w}</li>
                 ))}
               </ul>
-              <span>Рейтинг і хімія рахуються лише для записаних гравців, тому вносьте всіх, хто грав.</span>
+              <span>Рейтинг і статистика дуетів рахуються лише для записаних гравців, тому вносьте всіх, хто грав.</span>
             </LineupWarning>
           )}
 
-          <ButtonGroup style={{ marginTop: '32px', paddingTop: '24px', borderTop: '1px solid var(--border, #2d3d4f)' }}>
+          <ButtonGroup style={{ marginTop: '32px', paddingTop: '24px', borderTop: '1px solid var(--border, #42433d)' }}>
             <Button type="submit">
-              {isEditMode ? '✓ Зберегти зміни' : '+ Створити ігровий день'}
+              {isEditMode ? 'Зберегти зміни' : 'Створити ігровий день'}
             </Button>
             <Button
               type="button"

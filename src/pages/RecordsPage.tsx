@@ -90,7 +90,7 @@ export const RecordsPage: React.FC = () => {
   return (
     <Container>
       <PageHeader>
-        <Title style={{ margin: 0 }}>🏆 Рекорди{season ? ` · ${season.name}` : ''}</Title>
+        <Title style={{ margin: 0 }}>Рекорди{season ? ` · ${season.name}` : ''}</Title>
         <SeasonSelector />
       </PageHeader>
 

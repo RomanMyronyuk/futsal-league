@@ -13,7 +13,6 @@ import {
   Th,
   Td,
   Tr,
-  Badge,
 } from '@/components/UI';
 import { PlayerLink } from '@/components/PlayerLink';
 import { RatingChart } from '@/components/charts/RatingChart';
@@ -22,6 +21,8 @@ import { computeDayPlayerStats, getAppearances, sortGameDaysChronologically } fr
 import { getPlayerAchievements } from '@/lib/achievements';
 import { getPartners, getRivals, PairView, Record3, winRate } from '@/lib/chemistry';
 import { ELO_START } from '@/lib/elo';
+import { computeLeaderboard } from '@/lib/predictions';
+import { useAllPredictions } from '@/hooks/usePredictions';
 
 const MIN_PAIR_MATCHES = 3;
 
@@ -37,13 +38,14 @@ const Avatar = styled.div`
   width: 72px;
   height: 72px;
   border-radius: ${({ theme }) => theme.borderRadius.full};
-  background: ${({ theme }) => theme.colors.gradients.primary};
+  background: ${({ theme }) => theme.colors.secondary};
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 26px;
   font-weight: 800;
-  color: white;
+  color: ${({ theme }) => theme.colors.text.primary};
+  font-style: italic;
   text-transform: uppercase;
   flex-shrink: 0;
 `;
@@ -128,7 +130,7 @@ const FormDot = styled.span<{ $r: 'W' | 'D' | 'L' }>`
   justify-content: center;
   font-size: 13px;
   font-weight: 800;
-  color: white;
+  color: #0e100f;
   background: ${({ $r, theme }) =>
     $r === 'W' ? theme.colors.success : $r === 'L' ? theme.colors.error : theme.colors.text.disabled};
 `;
@@ -215,6 +217,11 @@ export const PlayerProfilePage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { players, teams, gameDays, elo, chemistry, achievementEvents, getPlayerStats } = useApp();
+  const { byDay: predictionsByDay } = useAllPredictions(gameDays);
+  const forecaster = useMemo(
+    () => computeLeaderboard(gameDays, predictionsByDay, teams).find(r => r.playerId === id),
+    [gameDays, predictionsByDay, teams, id]
+  );
 
   const player = players.find(p => p.id === id);
   const stats = getPlayerStats().find(s => s.playerId === id);
@@ -324,6 +331,12 @@ export const PlayerProfilePage: React.FC = () => {
             <Tile><div className="value">{stats.totalMatches}</div><div className="label">Матчів</div></Tile>
             <Tile><div className="value">{stats.totalGoals}</div><div className="label">Голів</div></Tile>
             <Tile><div className="value">{stats.totalAssists}</div><div className="label">Асистів</div></Tile>
+            {forecaster && (
+              <Tile title={`${forecaster.winnerHits} з ${forecaster.predictions} переможців вгадано`}>
+                <div className="value">{forecaster.points}</div>
+                <div className="label">Очок за прогнози</div>
+              </Tile>
+            )}
             <Tile><div className="value">{stats.goalContributions}</div><div className="label">Гол+пас</div></Tile>
             <Tile><div className="value">{stats.winRate}%</div><div className="label">Перемог</div></Tile>
             <Tile><div className="value">{stats.pointsPerMatch.toFixed(2)}</div><div className="label">Очок/матч</div></Tile>
@@ -332,7 +345,7 @@ export const PlayerProfilePage: React.FC = () => {
           </Tiles>
 
           <Card>
-            <Subtitle>📈 Форма (останні {lastForm.length})</Subtitle>
+            <Subtitle>Форма (останні {lastForm.length})</Subtitle>
             <FormRow>
               {lastForm.map(a => (
                 <FormDot
@@ -352,14 +365,14 @@ export const PlayerProfilePage: React.FC = () => {
               {ratingHistory.length > 0 ? <RatingChart points={ratingHistory} /> : <Muted>Ще немає даних</Muted>}
             </Card>
             <Card>
-              <Subtitle>⚽ Голи та асисти по днях</Subtitle>
+              <Subtitle>Голи та асисти по днях</Subtitle>
               <ContributionsChart days={contributions} />
             </Card>
           </Grid2>
 
           <Grid2>
             <Card>
-              <Subtitle>🤝 Партнери</Subtitle>
+              <Subtitle>Партнери</Subtitle>
               {partners.length === 0 ? (
                 <Muted>Потрібно хоча б {MIN_PAIR_MATCHES} матчі разом</Muted>
               ) : (
@@ -376,7 +389,7 @@ export const PlayerProfilePage: React.FC = () => {
               )}
             </Card>
             <Card>
-              <Subtitle>⚔️ Суперники</Subtitle>
+              <Subtitle>Суперники</Subtitle>
               {rivals.length === 0 ? (
                 <Muted>Потрібно хоча б {MIN_PAIR_MATCHES} матчі один проти одного</Muted>
               ) : (
@@ -396,7 +409,7 @@ export const PlayerProfilePage: React.FC = () => {
 
           {achievements.length > 0 && (
             <Card>
-              <Subtitle>🎖️ Досягнення</Subtitle>
+              <Subtitle>Досягнення</Subtitle>
               <AchievementGrid>
                 {achievements.map(a => (
                   <AchievementCard key={a.def.id} title={a.def.description}>
@@ -416,17 +429,16 @@ export const PlayerProfilePage: React.FC = () => {
           )}
 
           <Card>
-            <Subtitle>📅 Історія</Subtitle>
+            <Subtitle>Історія</Subtitle>
             <TableWrapper>
               <Table>
                 <thead>
                   <tr>
                     <Th>День</Th>
-                    <Th>Команда</Th>
                     <Th style={{ textAlign: 'center' }}>В/Н/П</Th>
-                    <Th style={{ textAlign: 'center' }}>⚽</Th>
-                    <Th style={{ textAlign: 'center' }}>🅰️</Th>
-                    <Th style={{ textAlign: 'center' }}>⭐</Th>
+                    <Th style={{ textAlign: 'center' }} title="Голи">Г</Th>
+                    <Th style={{ textAlign: 'center' }} title="Асисти">А</Th>
+                    <Th style={{ textAlign: 'center' }} title="Рейтинг після дня">Рейт.</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -437,14 +449,14 @@ export const PlayerProfilePage: React.FC = () => {
                           {d.day.name}
                         </Link>
                         {d.day.mvpPlayerId === id && ' 🏅'}
-                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>{fmtDate(d.day.date)}</div>
-                      </Td>
-                      <Td>
-                        {d.teamIds.map(tid => (
-                          <Badge key={tid} $color={team(tid)?.color} style={{ marginRight: 4 }}>
-                            {team(tid)?.name ?? '?'}
-                          </Badge>
-                        ))}
+                        <div style={{ fontSize: '12px', color: '#8a8a7c', display: 'flex', flexWrap: 'wrap', gap: '4px 10px' }}>
+                          <span>{fmtDate(d.day.date)}</span>
+                          {d.teamIds.map(tid => (
+                            <span key={tid} style={{ color: team(tid)?.color, whiteSpace: 'nowrap' }}>
+                              ● {team(tid)?.name ?? '?'}
+                            </span>
+                          ))}
+                        </div>
                       </Td>
                       <Td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                         {d.s.wins}/{d.s.draws}/{d.s.losses}
@@ -454,10 +466,9 @@ export const PlayerProfilePage: React.FC = () => {
                       <Td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                         {d.rating ?? '—'}
                         {d.change !== undefined && d.change !== 0 && (
-                          <span style={{ fontSize: '12px', color: d.change > 0 ? '#10b981' : '#ef4444' }}>
-                            {' '}
+                          <div style={{ fontSize: '12px', color: d.change > 0 ? '#fffce1' : '#ff8a7a' }}>
                             {d.change > 0 ? `+${d.change}` : d.change}
-                          </span>
+                          </div>
                         )}
                       </Td>
                     </Tr>
