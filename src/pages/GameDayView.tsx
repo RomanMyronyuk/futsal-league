@@ -795,7 +795,7 @@ export const GameDayView: React.FC = () => {
                 {lineupReport.thinTeams.map(t => `«${getTeamName(t.teamId)}» (${t.players})`).join(', ')}.{' '}
               </>
             )}
-            <span>Рейтинг і хімія цього дня рахуються наближено.</span>
+            <span>Рейтинг і статистика дуетів цього дня рахуються наближено.</span>
           </div>
           {isAdmin && (
             <Button $size="sm" onClick={() => navigate(`/game-day/${gameDay.id}/edit`)}>

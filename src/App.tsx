@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -83,7 +83,8 @@ const AppContent: React.FC = () => {
         <Route path="/players/:id" element={<PlayerProfilePage />} />
         <Route path="/teams" element={<TeamsPage />} />
         <Route path="/stats" element={<PlayerStatsPage />} />
-        <Route path="/chemistry" element={<ChemistryPage />} />
+        <Route path="/duos" element={<ChemistryPage />} />
+        <Route path="/chemistry" element={<Navigate to="/duos" replace />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/records" element={<RecordsPage />} />
       </Routes>

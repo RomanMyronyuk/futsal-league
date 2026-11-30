@@ -26,7 +26,7 @@ export default defineConfig({
     copy404Plugin(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'favicon-32.png'],
+      includeAssets: ['apple-touch-icon.png', 'favicon-32.png', 'favicon-64.png', 'logo.png'],
       manifest: {
         name: 'Futsal League',
         short_name: 'Futsal',
@@ -40,7 +40,7 @@ export default defineConfig({
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

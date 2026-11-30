@@ -585,7 +585,7 @@ export const Navigation: React.FC = () => {
     { path: '/players', label: 'Гравці' },
     { path: '/teams', label: 'Команди' },
     { path: '/stats', label: 'Статистика' },
-    { path: '/chemistry', label: 'Хімія' },
+    { path: '/duos', label: 'Дуети' },
     { path: '/records', label: 'Рекорди' },
     ...(isAdmin ? [{ path: '/admin', label: '⚙️ Адмін' }] : []),
   ];

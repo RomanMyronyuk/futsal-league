@@ -282,7 +282,7 @@ const SeasonsTab: React.FC = () => {
     <>
       <Card>
         <Subtitle>{editingId ? '✏️ Редагувати сезон' : '🆕 Новий сезон'}</Subtitle>
-        <Hint>Сезон — це діапазон дат. Статистика, хімія, рекорди й нагороди фільтруються за вибраним сезоном.</Hint>
+        <Hint>Сезон — це діапазон дат. Статистика, дуети, рекорди й нагороди фільтруються за вибраним сезоном.</Hint>
         <ButtonGroup style={{ marginBottom: '16px' }}>
           <Button type="button" $variant="ghost" $size="sm" onClick={() => fillYear(year)}>
             {year} рік
@@ -400,7 +400,7 @@ const LineupsTab: React.FC = () => {
     <Card>
       <Subtitle>📋 Неповні склади</Subtitle>
       <Hint>
-        Рейтинг і хімія рахуються лише для записаних гравців. Зараз у {badMatches} з {totalMatches} матчів
+        Рейтинг і статистика дуетів рахуються лише для записаних гравців. Зараз у {badMatches} з {totalMatches} матчів
         ({totalMatches ? Math.round((badMatches / totalMatches) * 100) : 0}%) невідомий склад однієї з команд. Доповніть
         склади днів нижче (почніть зверху — там найбільше пропусків): гравець, доданий у команду, вважається таким, що
         грав за неї весь день.

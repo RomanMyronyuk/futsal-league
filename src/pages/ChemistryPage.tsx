@@ -180,7 +180,7 @@ export const ChemistryPage: React.FC = () => {
   return (
     <Container>
       <PageHeader>
-        <Title style={{ margin: 0 }}>🧪 Хімія</Title>
+        <Title style={{ margin: 0 }}>🤝 Дуети</Title>
         <SeasonSelector />
       </PageHeader>
 
