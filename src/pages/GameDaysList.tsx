@@ -13,7 +13,7 @@ import {
   HeroMatch,
   matchesWord,
 } from '@/components/Scoreboard';
-import { BibIcon, ChevronIcon, DuoIcon, PlusIcon } from '@/components/Icons';
+import { ChevronIcon } from '@/components/Icons';
 import { StandingsTable } from '@/components/StandingsTable';
 import { sortGameDaysChronologically } from '@/lib/stats';
 
@@ -156,48 +156,6 @@ const LatestDay = styled(Link)`
   }
 `;
 
-const Actions = styled.div`
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-`;
-
-const PrimaryPill = styled.button`
-  flex: 1;
-  max-width: 420px;
-  height: 52px;
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.onPrimary};
-  background: ${({ theme }) => theme.colors.primary};
-  border: none;
-  border-radius: 9999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-
-  @media (max-width: 600px) {
-    max-width: none;
-  }
-`;
-
-const RoundLink = styled(Link)`
-  width: 52px;
-  height: 52px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  border: 1px solid #2a2b27;
-  background: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text.primary};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-`;
-
 const Section = styled.section`
   display: flex;
   flex-direction: column;
@@ -253,11 +211,6 @@ export const GameDaysList: React.FC = () => {
   const latestDay = days.find(d => d.matches.length > 0);
   const latestTable = latestDay ? getTeamDayStats(latestDay.id).filter(t => t.matchesPlayed > 0) : [];
 
-  // "Записати матч": today's game day if it exists, otherwise create one
-  const today = new Date().toISOString().slice(0, 10);
-  const todayDay = days.find(d => d.date === today);
-  const recordMatch = () =>
-    navigate(liveDay ? `/game-day/${liveDay.id}/live` : todayDay ? `/game-day/${todayDay.id}/live` : '/game-day/new');
 
   return (
     <Container>
@@ -298,20 +251,6 @@ export const GameDaysList: React.FC = () => {
           />
         )}
 
-        <Actions>
-          {isAdmin && (
-            <PrimaryPill onClick={recordMatch}>
-              <PlusIcon size={20} />
-              {liveDay ? 'До матчу наживо' : 'Записати матч'}
-            </PrimaryPill>
-          )}
-          <RoundLink to="/teams" aria-label="Команди" title="Команди">
-            <BibIcon size={20} />
-          </RoundLink>
-          <RoundLink to="/duos" aria-label="Дуети" title="Дуети">
-            <DuoIcon size={20} />
-          </RoundLink>
-        </Actions>
       </Hero>
 
       <Section>
