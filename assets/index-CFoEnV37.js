@@ -6722,11 +6722,6 @@ This typically indicates that your device does not have a healthy Internet conne
     font-weight: 600;
     letter-spacing: -0.02em;
   }
-  span:last-child {
-    font-size: 16px;
-    font-weight: 400;
-    color: ${({theme:t})=>t.colors.text.secondary};
-  }
 
   @media (max-width: 767px) {
     display: none;
@@ -6735,4 +6730,4 @@ This typically indicates that your device does not have a healthy Internet conne
   @media (max-width: 767px) {
     padding-bottom: calc(${P0}px + env(safe-area-inset-bottom, 0px));
   }
-`,O8=()=>{const{pathname:t}=Do(),e=uN();return M.useEffect(()=>{e!=="POP"&&window.scrollTo({top:0,left:0,behavior:"instant"})},[t,e]),null},L8=()=>{const{isLoading:t}=Bt();return t?l.jsxs($8,{children:[l.jsx("img",{src:"/futsal-league/logo.png",alt:""}),"Завантаження..."]}):l.jsxs($N,{basename:"/futsal-league",children:[l.jsx(O8,{}),l.jsx(K3,{}),l.jsx(V8,{children:l.jsxs(PN,{children:[l.jsx(cn,{path:"/",element:l.jsx(EF,{})}),l.jsx(cn,{path:"/game-day/new",element:l.jsx(AE,{})}),l.jsx(cn,{path:"/game-day/:id",element:l.jsx(kz,{})}),l.jsx(cn,{path:"/game-day/:id/edit",element:l.jsx(AE,{})}),l.jsx(cn,{path:"/game-day/:id/live",element:l.jsx(C8,{})}),l.jsx(cn,{path:"/players",element:l.jsx(Oz,{})}),l.jsx(cn,{path:"/players/:id",element:l.jsx(K9,{})}),l.jsx(cn,{path:"/teams",element:l.jsx(Qz,{})}),l.jsx(cn,{path:"/stats",element:l.jsx(h9,{})}),l.jsx(cn,{path:"/duos",element:l.jsx(k9,{})}),l.jsx(cn,{path:"/chemistry",element:l.jsx(AN,{to:"/duos",replace:!0})}),l.jsx(cn,{path:"/admin",element:l.jsx(e8,{})}),l.jsx(cn,{path:"/records",element:l.jsx(d8,{})}),l.jsx(cn,{path:"/predictions",element:l.jsx(N8,{})})]})}),l.jsx(M8,{children:l.jsxs("div",{children:[l.jsx("span",{children:"Futsal League"}),l.jsx("span",{children:"{ Ліга друзів }"})]})}),l.jsx(p3,{})]})};function F8(){return l.jsxs(MD,{theme:r3,children:[l.jsx(n3,{}),l.jsx(e3,{children:l.jsx(X5,{children:l.jsx(L8,{})})})]})}ug.createRoot(document.getElementById("root")).render(l.jsx(fn.StrictMode,{children:l.jsx(F8,{})}));
+`,O8=()=>{const{pathname:t}=Do(),e=uN();return M.useEffect(()=>{e!=="POP"&&window.scrollTo({top:0,left:0,behavior:"instant"})},[t,e]),null},L8=()=>{const{isLoading:t}=Bt();return t?l.jsxs($8,{children:[l.jsx("img",{src:"/futsal-league/logo.png",alt:""}),"Завантаження..."]}):l.jsxs($N,{basename:"/futsal-league",children:[l.jsx(O8,{}),l.jsx(K3,{}),l.jsx(V8,{children:l.jsxs(PN,{children:[l.jsx(cn,{path:"/",element:l.jsx(EF,{})}),l.jsx(cn,{path:"/game-day/new",element:l.jsx(AE,{})}),l.jsx(cn,{path:"/game-day/:id",element:l.jsx(kz,{})}),l.jsx(cn,{path:"/game-day/:id/edit",element:l.jsx(AE,{})}),l.jsx(cn,{path:"/game-day/:id/live",element:l.jsx(C8,{})}),l.jsx(cn,{path:"/players",element:l.jsx(Oz,{})}),l.jsx(cn,{path:"/players/:id",element:l.jsx(K9,{})}),l.jsx(cn,{path:"/teams",element:l.jsx(Qz,{})}),l.jsx(cn,{path:"/stats",element:l.jsx(h9,{})}),l.jsx(cn,{path:"/duos",element:l.jsx(k9,{})}),l.jsx(cn,{path:"/chemistry",element:l.jsx(AN,{to:"/duos",replace:!0})}),l.jsx(cn,{path:"/admin",element:l.jsx(e8,{})}),l.jsx(cn,{path:"/records",element:l.jsx(d8,{})}),l.jsx(cn,{path:"/predictions",element:l.jsx(N8,{})})]})}),l.jsx(M8,{children:l.jsx("div",{children:l.jsx("span",{children:"Futsal League"})})}),l.jsx(p3,{})]})};function F8(){return l.jsxs(MD,{theme:r3,children:[l.jsx(n3,{}),l.jsx(e3,{children:l.jsx(X5,{children:l.jsx(L8,{})})})]})}ug.createRoot(document.getElementById("root")).render(l.jsx(fn.StrictMode,{children:l.jsx(F8,{})}));
