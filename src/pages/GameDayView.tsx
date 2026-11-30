@@ -266,12 +266,20 @@ const BottomActions = styled.div`
   gap: 8px;
 
   @media (max-width: 600px) {
-    > button:first-child {
-      flex-basis: 100%;
-    }
-    > button:not(:first-child) {
+    > button {
       flex: 1 1 calc(50% - 4px);
     }
+  }
+`;
+
+const RecordActions = styled.div`
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+
+  @media (max-width: 380px) {
+    grid-template-columns: 1fr;
   }
 `;
 
@@ -889,10 +897,16 @@ export const GameDayView: React.FC = () => {
           </FormCard>
         )}
 
+        {/* Recording: live (primary) or after the fact (secondary), side by side */}
         {isAdmin && !showAddMatch && (
-          <Button $variant="secondary" $fullWidth onClick={() => setShowAddMatch(true)} style={{ marginTop: 16 }}>
-            + Додати матч вручну
-          </Button>
+          <RecordActions>
+            <Button onClick={() => navigate(`/game-day/${gameDay.id}/live`)}>
+              {gameDay.liveMatch ? 'До матчу наживо' : 'Записати матч'}
+            </Button>
+            <Button $variant="secondary" onClick={() => setShowAddMatch(true)}>
+              + Додати вручну
+            </Button>
+          </RecordActions>
         )}
       </Card>
 
@@ -990,11 +1004,6 @@ export const GameDayView: React.FC = () => {
 
       {/* Actions at the bottom: the results come first */}
       <BottomActions>
-        {isAdmin && (
-          <Button onClick={() => navigate(`/game-day/${gameDay.id}/live`)}>
-            {gameDay.liveMatch ? 'До матчу наживо' : 'Записати матч'}
-          </Button>
-        )}
         {gameDay.matches.length > 0 && (
           <Button $variant="secondary" onClick={handleShare} disabled={isSharing}>
             {isSharing ? 'Готуємо картинку…' : 'Поділитися'}
