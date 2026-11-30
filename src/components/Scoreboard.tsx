@@ -3,6 +3,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { GameDay, Match, Team } from '@/types';
+import { computeTeamDayStats } from '@/lib/stats';
 
 const CREAM = '#fffce1';
 const DUST = '#8a8a7c';
@@ -410,7 +411,11 @@ export const GameDayCard: React.FC<{ day: GameDay; teams: Team[] }> = ({ day, te
   const teamIds = Array.from(
     new Set([...day.playerTeamAssignments.map(pa => pa.teamId), ...day.matches.flatMap(m => [m.team1Id, m.team2Id])])
   );
-  const dayTeams = teams.filter(t => teamIds.includes(t.id));
+  // Dots in standings order: the day's winner first (teams that didn't play go last)
+  const rank = new Map(computeTeamDayStats(day, teams).map((t, i) => [t.teamId, t.matchesPlayed > 0 ? i : 100 + i]));
+  const dayTeams = teams
+    .filter(t => teamIds.includes(t.id))
+    .sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
   const isTest = /тест/i.test(day.name);
   const live = !!day.liveMatch;
   return (
@@ -427,9 +432,9 @@ export const GameDayCard: React.FC<{ day: GameDay; teams: Team[] }> = ({ day, te
         ) : isTest ? (
           <span className="tag">Тест</span>
         ) : (
-          <span className="dots" aria-hidden="true">
-            {dayTeams.map(t => (
-              <Dot key={t.id} $color={t.color} />
+          <span className="dots" aria-label={`Місця: ${dayTeams.map(t => t.name).join(', ')}`}>
+            {dayTeams.map((t, i) => (
+              <Dot key={t.id} $color={t.color} title={`${i + 1}. ${t.name}`} />
             ))}
           </span>
         )}
