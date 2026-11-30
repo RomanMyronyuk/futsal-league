@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { Card, Subtitle, Select } from '@/components/UI';
 import { TwoLineName } from '@/components/PlayerLink';
 import { useAuth } from '@/context/AuthContext';
+import { useApp } from '@/context/AppContext';
+import { averageMatchesPerDay, dayWinChances, formatOdds, leagueDrawRate, teamRatings } from '@/lib/odds';
 import { useDayPredictions, useMyPrediction } from '@/hooks/usePredictions';
 import { GameDay, Player, Team } from '@/types';
 import {
@@ -121,6 +123,11 @@ const TeamPick = styled.button<{ $color: string; $active: boolean }>`
     font-weight: 400;
     opacity: 0.8;
   }
+  .odds {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
 `;
 
 const Status = styled.p`
@@ -196,6 +203,20 @@ export const PredictionCard: React.FC<{ day: GameDay; teams: Team[]; players: Pl
   const dayTeams = groups.map(g => g.team);
   const played = day.matches.length;
 
+  // Chances to win the day from today's line-ups (simulated round robin)
+  const { elo, gameDays } = useApp();
+  const teamKey = dayTeams.map(t => t.id).join(',');
+  const odds = useMemo(
+    () =>
+      new Map(
+        dayWinChances(teamKey.split(','), teamRatings(day, elo), {
+          matches: averageMatchesPerDay(gameDays),
+          drawRate: leagueDrawRate(gameDays),
+        }).map(o => [o.teamId, o])
+      ),
+    [teamKey, day, elo, gameDays]
+  );
+
   const submit = (winnerTeamId: string, topScorerId?: string) => {
     setError(null);
     save(winnerTeamId, topScorerId).catch(() =>
@@ -218,9 +239,13 @@ export const PredictionCard: React.FC<{ day: GameDay; teams: Team[]; players: Pl
       ) : !loaded ? null : (
         <>
           <Question>Хто виграє день?</Question>
+          <Hint style={{ marginTop: -4, marginBottom: 10 }}>
+            Шанси й коефіцієнти — за рейтингом гравців у сьогоднішніх складах.
+          </Hint>
           <TeamPicks role="radiogroup" aria-label="Переможець дня">
             {dayTeams.map(team => {
               const count = groups.find(g => g.team.id === team.id)?.players.length ?? 0;
+              const o = odds.get(team.id);
               return (
                 <TeamPick
                   key={team.id}
@@ -231,6 +256,11 @@ export const PredictionCard: React.FC<{ day: GameDay; teams: Team[]; players: Pl
                   onClick={() => submit(team.id, prediction?.topScorerId)}
                 >
                   {team.name}
+                  {o && (
+                    <span className="odds" title={`Середній рейтинг гравців: ${o.rating}`}>
+                      {Math.round(o.chance * 100)}% · кф {formatOdds(o.odds)}
+                    </span>
+                  )}
                   <small>{count} гравців</small>
                 </TeamPick>
               );
