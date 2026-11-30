@@ -243,3 +243,55 @@ export const computePlayerStats = (players: Player[], gameDays: GameDay[]): Play
     return b.totalMatches - a.totalMatches;
   });
 };
+
+/** Per-player numbers for a single game day (used for MVP suggestion and the share card). */
+export interface DayPlayerStats {
+  playerId: string;
+  matches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  points: number;
+  goals: number;
+  assists: number;
+  /** Heuristic used to suggest the MVP */
+  mvpScore: number;
+}
+
+export const computeDayPlayerStats = (gameDay: GameDay): DayPlayerStats[] => {
+  const map = new Map<string, DayPlayerStats>();
+  const get = (playerId: string) => {
+    if (!map.has(playerId)) {
+      map.set(playerId, { playerId, matches: 0, wins: 0, draws: 0, losses: 0, points: 0, goals: 0, assists: 0, mvpScore: 0 });
+    }
+    return map.get(playerId)!;
+  };
+
+  getAppearances([gameDay]).forEach(app => {
+    const s = get(app.playerId);
+    s.matches++;
+    s.points += pointsForResult(app.result);
+    if (app.result === 'W') s.wins++;
+    else if (app.result === 'L') s.losses++;
+    else s.draws++;
+  });
+
+  gameDay.matches.forEach(m =>
+    m.goals.forEach(g => {
+      get(g.playerId).goals++;
+      if (g.assistPlayerId) get(g.assistPlayerId).assists++;
+    })
+  );
+
+  map.forEach(s => {
+    s.mvpScore = s.goals * 2 + s.assists * 1.5 + s.points;
+  });
+
+  return Array.from(map.values()).sort((a, b) => b.mvpScore - a.mvpScore || b.goals - a.goals);
+};
+
+/** Best MVP candidate of the day, or undefined if nobody played. */
+export const suggestMvp = (gameDay: GameDay): string | undefined => {
+  const [best] = computeDayPlayerStats(gameDay);
+  return best && best.mvpScore > 0 ? best.playerId : undefined;
+};

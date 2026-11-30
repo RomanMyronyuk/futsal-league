@@ -285,6 +285,7 @@ export const PlayerStatsPage: React.FC = () => {
 
   // Calculate totals
   const totalGoals = activePlayerStats.reduce((sum, stat) => sum + stat.totalGoals, 0);
+  const totalAssists = activePlayerStats.reduce((sum, stat) => sum + stat.totalAssists, 0);
   const totalMatches = activePlayerStats.reduce((sum, stat) => sum + stat.totalMatches, 0);
   const totalPlayers = activePlayerStats.length;
   const avgWinRate = activePlayerStats.length > 0 
@@ -305,6 +306,11 @@ export const PlayerStatsPage: React.FC = () => {
             <div className="stat-icon">⚽</div>
             <div className="stat-value">{totalGoals}</div>
             <div className="stat-label">Голів</div>
+          </StatCard>
+          <StatCard>
+            <div className="stat-icon">🅰️</div>
+            <div className="stat-value">{totalAssists}</div>
+            <div className="stat-label">Асистів</div>
           </StatCard>
           <StatCard>
             <div className="stat-icon">🏆</div>
@@ -360,6 +366,8 @@ export const PlayerStatsPage: React.FC = () => {
                   {viewMode === 'goals' && (
                     <>
                       <Th style={{ textAlign: 'center' }}>⚽ Голи</Th>
+                      <Th style={{ textAlign: 'center' }}>🅰️ Асисти</Th>
+                      <Th style={{ textAlign: 'center' }} title="Голи + асисти">Г+П</Th>
                       <Th style={{ textAlign: 'center' }}>Ігор</Th>
                       <Th style={{ textAlign: 'center' }}>Голів/гра</Th>
                       <Th>По командах</Th>
@@ -414,6 +422,12 @@ export const PlayerStatsPage: React.FC = () => {
                           <StatNumber $variant="goals">
                             {stat.totalGoals}
                           </StatNumber>
+                        </Td>
+                        <Td style={{ textAlign: 'center' }}>
+                          <StatNumber>{stat.totalAssists}</StatNumber>
+                        </Td>
+                        <Td style={{ textAlign: 'center' }}>
+                          <StatNumber $variant="wins">{stat.goalContributions}</StatNumber>
                         </Td>
                         <Td style={{ textAlign: 'center' }}>
                           <StatNumber $variant="matches">

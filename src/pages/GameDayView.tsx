@@ -23,7 +23,9 @@ import {
   PageHeader,
 } from '@/components/UI';
 import styled, { keyframes } from 'styled-components';
-import { Goal, Match } from '@/types';
+import { Goal, Match, Player } from '@/types';
+import { computeDayPlayerStats, getPlayerTeamAtTime, suggestMvp } from '@/lib/stats';
+import { ACHIEVEMENTS } from '@/lib/achievements';
 import { newId } from '@/lib/id';
 
 // Animations
@@ -190,26 +192,53 @@ const GoalInputRow = styled.div`
   }
 `;
 
-const GoalCount = styled.input`
-  width: 60px;
-  padding: 10px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.borderRadius.md};
-  text-align: center;
-  font-size: 16px;
+const AssistMark = styled.span`
+  font-size: 12px;
   font-weight: 600;
-  background: ${({ theme }) => theme.colors.backgroundSecondary};
-  color: ${({ theme }) => theme.colors.text.primary};
-  -webkit-appearance: none;
-  
-  &:focus {
-    outline: none;
-    border-color: ${({ theme }) => theme.colors.primary};
-  }
+  color: ${({ theme }) => theme.colors.text.secondary};
+  white-space: nowrap;
+`;
 
-  @media (max-width: 480px) {
-    width: 100%;
-  }
+const GoalAssist = styled.span`
+  color: ${({ theme }) => theme.colors.text.secondary};
+  font-weight: 400;
+`;
+
+const MvpRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+`;
+
+const MvpName = styled.div`
+  font-size: 22px;
+  font-weight: 800;
+  font-family: ${({ theme }) => theme.typography.heading};
+  color: ${({ theme }) => theme.colors.text.primary};
+`;
+
+const MvpMeta = styled.div`
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.text.secondary};
+`;
+
+const AchievementChips = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
+const AchievementChip = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: ${({ theme }) => theme.borderRadius.full};
+  background: ${({ theme }) => theme.colors.backgroundSecondary};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  font-size: 13px;
+  font-weight: 600;
 `;
 
 const ScoreInput = styled.input`
@@ -340,10 +369,10 @@ const PointsBadge = styled.span`
   box-shadow: 0 2px 8px rgba(34, 197, 94, 0.3);
 `;
 
-interface PlayerGoalInput {
+interface GoalInput {
   playerId: string;
   teamId: string;
-  goals: string;
+  assistPlayerId: string; // '' = no assist
 }
 
 export const GameDayView: React.FC = () => {
@@ -359,6 +388,8 @@ export const GameDayView: React.FC = () => {
     deleteMatch,
     getTeamDayStats,
     transferPlayer,
+    updateGameDay,
+    achievementEvents,
   } = useApp();
 
   // Form state
@@ -370,7 +401,8 @@ export const GameDayView: React.FC = () => {
   const [team2Id, setTeam2Id] = useState('');
   const [score1Input, setScore1Input] = useState('0');
   const [score2Input, setScore2Input] = useState('0');
-  const [playerGoals, setPlayerGoals] = useState<PlayerGoalInput[]>([]);
+  const [goalInputs, setGoalInputs] = useState<GoalInput[]>([]);
+  const [editingMatchTimestamp, setEditingMatchTimestamp] = useState<number | null>(null);
 
   const [transferPlayerId, setTransferPlayerId] = useState('');
   const [transferFromTeamId, setTransferFromTeamId] = useState('');
@@ -439,11 +471,14 @@ export const GameDayView: React.FC = () => {
   const getPlayerName = (playerId: string) =>
     players.find(p => p.id === playerId)?.name || '?';
 
-  const getPlayersForTeam = (teamId: string) => {
+  // Players of a team at the time of the match being edited (or right now for a new match),
+  // so goals of players transferred later can still be edited correctly.
+  const getPlayersForTeam = (teamId: string): Player[] => {
+    const at = editingMatchTimestamp ?? Number.MAX_SAFE_INTEGER;
     return gameDay.playerTeamAssignments
-      .filter(pa => pa.teamId === teamId)
+      .filter(pa => getPlayerTeamAtTime(gameDay, pa.playerId, at) === teamId)
       .map(pa => players.find(p => p.id === pa.playerId))
-      .filter(Boolean);
+      .filter((p): p is Player => Boolean(p));
   };
 
   const getAvailableTeamsForTeam2 = () => {
@@ -459,16 +494,8 @@ export const GameDayView: React.FC = () => {
     return isNaN(parsed) ? 0 : Math.max(0, parsed);
   };
 
-  const parseGoals = (value: string): number => {
-    const parsed = parseInt(value, 10);
-    return isNaN(parsed) ? 0 : Math.max(0, parsed);
-  };
-
-  const getTotalPlayerGoalsForTeam = (teamId: string): number => {
-    return playerGoals
-      .filter(pg => pg.teamId === teamId)
-      .reduce((sum, pg) => sum + parseGoals(pg.goals), 0);
-  };
+  const getTotalPlayerGoalsForTeam = (teamId: string): number =>
+    goalInputs.filter(g => g.teamId === teamId).length;
 
   // Validation
   const score1 = parseScore(score1Input);
@@ -481,46 +508,38 @@ export const GameDayView: React.FC = () => {
   const hasValidationErrors = team1GoalsExceeded || team2GoalsExceeded;
 
   // Form handlers
-  const handleAddPlayerGoal = (teamId: string) => {
+  const handleAddGoal = (teamId: string) => {
     const teamPlayers = getPlayersForTeam(teamId);
-    if (teamPlayers.length > 0) {
-      setPlayerGoals([
-        ...playerGoals,
-        {
-          playerId: teamPlayers[0]!.id,
-          teamId,
-          goals: '1',
-        },
-      ]);
+    if (teamPlayers.length === 0) {
+      alert('У цій команді немає гравців');
+      return;
     }
+    setGoalInputs([...goalInputs, { playerId: teamPlayers[0].id, teamId, assistPlayerId: '' }]);
   };
 
-  const handleRemovePlayerGoal = (index: number) => {
-    setPlayerGoals(playerGoals.filter((_, i) => i !== index));
+  const handleRemoveGoal = (index: number) => {
+    setGoalInputs(goalInputs.filter((_, i) => i !== index));
   };
 
-  const handlePlayerGoalChange = (
-    index: number,
-    field: 'playerId' | 'goals',
-    value: string
-  ) => {
-    const updated = [...playerGoals];
-    if (field === 'playerId') {
-      updated[index].playerId = value;
-    } else {
-      if (value === '' || /^\d+$/.test(value)) {
-        updated[index].goals = value;
-      }
-    }
-    setPlayerGoals(updated);
+  const handleGoalChange = (index: number, field: 'playerId' | 'assistPlayerId', value: string) => {
+    setGoalInputs(
+      goalInputs.map((g, i) => {
+        if (i !== index) return g;
+        const next = { ...g, [field]: value };
+        // A player cannot assist their own goal
+        if (next.assistPlayerId === next.playerId) next.assistPlayerId = '';
+        return next;
+      })
+    );
   };
 
   const resetForm = () => {
     setScore1Input('0');
     setScore2Input('0');
-    setPlayerGoals([]);
+    setGoalInputs([]);
     setShowAddMatch(false);
     setEditingMatchId(null);
+    setEditingMatchTimestamp(null);
     if (teams.length >= 2) {
       setTeam1Id(teams[0].id);
       setTeam2Id(teams[1].id);
@@ -538,16 +557,12 @@ export const GameDayView: React.FC = () => {
       return;
     }
 
-    const goals: Omit<Goal, 'id'>[] = [];
-    playerGoals.forEach(pg => {
-      const goalCount = parseGoals(pg.goals);
-      for (let i = 0; i < goalCount; i++) {
-        goals.push({
-          playerId: pg.playerId,
-          teamId: pg.teamId,
-        });
-      }
-    });
+    const goals: Goal[] = goalInputs.map(g => ({
+      id: newId(),
+      playerId: g.playerId,
+      teamId: g.teamId,
+      ...(g.assistPlayerId ? { assistPlayerId: g.assistPlayerId } : {}),
+    }));
 
     if (editingMatchId) {
       await updateMatch(gameDay.id, editingMatchId, {
@@ -555,7 +570,7 @@ export const GameDayView: React.FC = () => {
         team2Id,
         score1,
         score2,
-        goals: goals.map(g => ({ ...g, id: newId() })),
+        goals,
       });
     } else {
       await addMatch(gameDay.id, {
@@ -563,7 +578,7 @@ export const GameDayView: React.FC = () => {
         team2Id,
         score1,
         score2,
-        goals: goals.map(g => ({ ...g, id: newId() })),
+        goals,
         timestamp: Date.now(),
       });
     }
@@ -578,24 +593,12 @@ export const GameDayView: React.FC = () => {
     setScore1Input(match.score1.toString());
     setScore2Input(match.score2.toString());
 
-    const goalsMap = new Map<string, { playerId: string; teamId: string; count: number }>();
-    match.goals.forEach(goal => {
-      const key = `${goal.playerId}-${goal.teamId}`;
-      if (goalsMap.has(key)) {
-        goalsMap.get(key)!.count++;
-      } else {
-        goalsMap.set(key, {
-          playerId: goal.playerId,
-          teamId: goal.teamId,
-          count: 1,
-        });
-      }
-    });
-    setPlayerGoals(
-      Array.from(goalsMap.values()).map(g => ({
+    setEditingMatchTimestamp(match.timestamp);
+    setGoalInputs(
+      match.goals.map(g => ({
         playerId: g.playerId,
         teamId: g.teamId,
-        goals: g.count.toString(),
+        assistPlayerId: g.assistPlayerId || '',
       }))
     );
     setShowAddMatch(true);
@@ -623,17 +626,27 @@ export const GameDayView: React.FC = () => {
     setTransferToTeamId('');
   };
 
-  const groupGoalsByPlayer = (goals: Goal[]) => {
-    const grouped: { [key: string]: { playerId: string; teamId: string; count: number } } = {};
+  // Group identical scorer+assist pairs: "Петро ×2 (Іван)"
+  const groupGoals = (goals: Goal[]) => {
+    const grouped = new Map<string, { playerId: string; assistPlayerId?: string; count: number }>();
     goals.forEach(goal => {
-      const key = `${goal.playerId}-${goal.teamId}`;
-      if (!grouped[key]) {
-        grouped[key] = { playerId: goal.playerId, teamId: goal.teamId, count: 0 };
-      }
-      grouped[key].count++;
+      const key = `${goal.playerId}|${goal.assistPlayerId || ''}`;
+      const existing = grouped.get(key);
+      if (existing) existing.count++;
+      else grouped.set(key, { playerId: goal.playerId, assistPlayerId: goal.assistPlayerId, count: 1 });
     });
-    return Object.values(grouped);
+    return Array.from(grouped.values());
   };
+
+  // MVP of the day
+  const dayPlayerStats = computeDayPlayerStats(gameDay);
+  const dayStatsById = new Map(dayPlayerStats.map(s => [s.playerId, s]));
+  const suggestedMvpId = suggestMvp(gameDay);
+  const mvpStats = gameDay.mvpPlayerId ? dayStatsById.get(gameDay.mvpPlayerId) : undefined;
+  const handleMvpChange = (playerId: string) => updateGameDay(gameDay.id, { mvpPlayerId: playerId });
+
+  // Achievements earned on this game day
+  const dayAchievements = achievementEvents.filter(e => e.gameDayId === gameDay.id);
 
   return (
     <Container>
@@ -712,6 +725,71 @@ export const GameDayView: React.FC = () => {
           </TableWrapper>
         )}
       </Card>
+
+      {/* MVP of the day */}
+      {gameDay.matches.length > 0 && (
+        <Card>
+          <Subtitle>🏅 MVP дня</Subtitle>
+          <MvpRow>
+            <div style={{ flex: 1, minWidth: '200px' }}>
+              {gameDay.mvpPlayerId ? (
+                <>
+                  <MvpName>{getPlayerName(gameDay.mvpPlayerId)}</MvpName>
+                  {mvpStats && (
+                    <MvpMeta>
+                      ⚽ {mvpStats.goals} · 🅰️ {mvpStats.assists} · {mvpStats.wins}В {mvpStats.draws}Н {mvpStats.losses}П
+                    </MvpMeta>
+                  )}
+                </>
+              ) : (
+                <MvpMeta>
+                  Ще не обрано
+                  {suggestedMvpId && <> · за статистикою кандидат: <strong>{getPlayerName(suggestedMvpId)}</strong></>}
+                </MvpMeta>
+              )}
+            </div>
+            {isAdmin && (
+              <ButtonGroup>
+                <Select
+                  aria-label="MVP дня"
+                  value={gameDay.mvpPlayerId || ''}
+                  onChange={e => handleMvpChange(e.target.value)}
+                  style={{ minWidth: '200px' }}
+                >
+                  <option value="">— не обрано —</option>
+                  {dayPlayerStats.map(s => (
+                    <option key={s.playerId} value={s.playerId}>
+                      {getPlayerName(s.playerId)} (⚽{s.goals} 🅰️{s.assists} · {s.points} оч.)
+                    </option>
+                  ))}
+                </Select>
+                {!gameDay.mvpPlayerId && suggestedMvpId && (
+                  <Button $size="sm" onClick={() => handleMvpChange(suggestedMvpId)}>
+                    ✓ Обрати кандидата
+                  </Button>
+                )}
+              </ButtonGroup>
+            )}
+          </MvpRow>
+        </Card>
+      )}
+
+      {/* Achievements of the day */}
+      {dayAchievements.length > 0 && (
+        <Card>
+          <Subtitle>🎖️ Досягнення дня</Subtitle>
+          <AchievementChips>
+            {dayAchievements.map((e, i) => {
+              const def = ACHIEVEMENTS[e.achievementId];
+              return (
+                <AchievementChip key={i} title={def.description}>
+                  {def.icon} {def.title} — {getPlayerName(e.playerId)}
+                </AchievementChip>
+              );
+            })}
+          </AchievementChips>
+        </Card>
+      )}
 
       {/* Matches Section */}
       <Card>
@@ -806,59 +884,68 @@ export const GameDayView: React.FC = () => {
             </MobileStack>
 
             <FormGroup>
-              <Label>Голи гравців (необов'язково)</Label>
+              <Label>Голи та асисти (необов'язково)</Label>
               <ButtonGroup>
-                <Button 
-                  type="button" 
+                <Button
+                  type="button"
                   $variant="secondary"
                   $size="sm"
-                  onClick={() => handleAddPlayerGoal(team1Id)}
+                  onClick={() => handleAddGoal(team1Id)}
                 >
-                  + {getTeamName(team1Id)}
+                  ⚽ + {getTeamName(team1Id)}
                 </Button>
-                <Button 
-                  type="button" 
+                <Button
+                  type="button"
                   $variant="secondary"
                   $size="sm"
-                  onClick={() => handleAddPlayerGoal(team2Id)}
+                  onClick={() => handleAddGoal(team2Id)}
                 >
-                  + {getTeamName(team2Id)}
+                  ⚽ + {getTeamName(team2Id)}
                 </Button>
               </ButtonGroup>
             </FormGroup>
 
-            {playerGoals.map((pg, index) => (
-              <GoalInputRow key={index}>
-                <Select
-                  value={pg.playerId}
-                  onChange={e => handlePlayerGoalChange(index, 'playerId', e.target.value)}
-                  style={{ flex: 1 }}
-                >
-                  {getPlayersForTeam(pg.teamId).map(player => (
-                    <option key={player!.id} value={player!.id}>
-                      {player!.name}
-                    </option>
-                  ))}
-                </Select>
-                <GoalRowActions>
-                  <Badge $color={getTeamColor(pg.teamId)}>{getTeamName(pg.teamId)}</Badge>
-                  <GoalCount
-                    type="text"
-                    inputMode="numeric"
-                    value={pg.goals}
-                    onChange={e => handlePlayerGoalChange(index, 'goals', e.target.value)}
-                    onBlur={() => {
-                      if (pg.goals === '') {
-                        handlePlayerGoalChange(index, 'goals', '0');
-                      }
-                    }}
-                  />
-                  <Button $variant="danger" $size="sm" onClick={() => handleRemovePlayerGoal(index)}>
-                    ✕
-                  </Button>
-                </GoalRowActions>
-              </GoalInputRow>
-            ))}
+            {goalInputs.map((g, index) => {
+              const teamPlayers = getPlayersForTeam(g.teamId);
+              return (
+                <GoalInputRow key={index}>
+                  <Badge $color={getTeamColor(g.teamId)}>{getTeamName(g.teamId)}</Badge>
+                  <Select
+                    aria-label="Автор голу"
+                    value={g.playerId}
+                    onChange={e => handleGoalChange(index, 'playerId', e.target.value)}
+                    style={{ flex: 1, minWidth: '140px' }}
+                  >
+                    {teamPlayers.map(player => (
+                      <option key={player.id} value={player.id}>
+                        ⚽ {player.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <AssistMark>пас</AssistMark>
+                  <Select
+                    aria-label="Асистент"
+                    value={g.assistPlayerId}
+                    onChange={e => handleGoalChange(index, 'assistPlayerId', e.target.value)}
+                    style={{ flex: 1, minWidth: '140px' }}
+                  >
+                    <option value="">— без асиста —</option>
+                    {teamPlayers
+                      .filter(player => player.id !== g.playerId)
+                      .map(player => (
+                        <option key={player.id} value={player.id}>
+                          🅰️ {player.name}
+                        </option>
+                      ))}
+                  </Select>
+                  <GoalRowActions>
+                    <Button $variant="danger" $size="sm" onClick={() => handleRemoveGoal(index)}>
+                      ✕
+                    </Button>
+                  </GoalRowActions>
+                </GoalInputRow>
+              );
+            })}
 
             <ButtonGroup style={{ marginTop: '20px' }}>
               <Button onClick={handleSaveMatch} disabled={hasValidationErrors}>
@@ -923,10 +1010,13 @@ export const GameDayView: React.FC = () => {
               {match.goals.length > 0 && (
                 <GoalsList>
                   <strong>Голи: </strong>
-                  {groupGoalsByPlayer(match.goals).map((goalInfo, idx, arr) => (
+                  {groupGoals(match.goals).map((goalInfo, idx, arr) => (
                     <GoalItem key={idx}>
                       {getPlayerName(goalInfo.playerId)}
                       {goalInfo.count > 1 && ` ×${goalInfo.count}`}
+                      {goalInfo.assistPlayerId && (
+                        <GoalAssist> (🅰️ {getPlayerName(goalInfo.assistPlayerId)})</GoalAssist>
+                      )}
                       {idx < arr.length - 1 && ', '}
                     </GoalItem>
                   ))}
