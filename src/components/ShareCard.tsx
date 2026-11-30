@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { GameDay, Player, Team, TeamDayStats } from '@/types';
 import { DayPlayerStats } from '@/lib/stats';
 import { ACHIEVEMENTS, AchievementEvent } from '@/lib/achievements';
+import { fmtDaySub, fmtDayTitle } from '@/components/Scoreboard';
 
 // 1080x1350 (4:5) — fits Telegram / Instagram feeds; grows taller on very busy days.
 export const SHARE_CARD_WIDTH = 1080;
@@ -122,20 +123,24 @@ const Columns = styled.div`
   gap: 28px;
 `;
 
+// Names wrap instead of being cut with "…": text measured while capturing can differ
+// slightly from how it is painted (seen on iPhone), so never rely on exact widths here.
 const Line = styled.div`
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  align-items: baseline;
+  gap: 24px;
   font-size: 28px;
+  line-height: 1.25;
   padding: 8px 0;
 
   span {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   b {
+    flex-shrink: 0;
     font-family: 'Inter Tight', sans-serif;
   }
 `;
@@ -175,7 +180,6 @@ const Chips = styled.div`
 `;
 
 const Chip = styled.span`
-  white-space: nowrap;
   font-size: 24px;
   font-weight: 600;
   padding: 10px 18px;
@@ -214,10 +218,8 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
         <Header>
           <div>
             <div className="brand">⚽ Futsal League</div>
-            <div className="title">{gameDay.name}</div>
-            <div className="date">
-              {new Date(gameDay.date).toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-            </div>
+            <div className="title">{fmtDayTitle(gameDay.date)}</div>
+            <div className="date">{fmtDaySub(gameDay.date)}</div>
           </div>
           <div className="matches">
             <b>{gameDay.matches.length}</b>матчів
