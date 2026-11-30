@@ -76,7 +76,7 @@ export const PredictionWindow: React.FC<{ played: number }> = ({ played }) => {
       <span className="note">
         {open
           ? `Прогноз можна зробити або змінити, доки не записано ${CLOSE_AFTER_MATCHES}-й матч дня (зараз ${played} з ${CLOSE_AFTER_MATCHES}).`
-          : 'Змінити прогноз уже не можна. Очки нарахуються після завершення дня.'}
+          : 'Змінити прогноз уже не можна. Очки зʼявляться, щойно адмін завершить ігровий день (або автоматично наступного дня).'}
       </span>
     </WindowBox>
   );

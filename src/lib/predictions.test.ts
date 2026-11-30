@@ -32,6 +32,12 @@ describe('window', () => {
     expect(isDayFinished(day, '2026-01-02')).toBe(true);
     expect(isDayFinished(day, '2026-01-01')).toBe(false);
   });
+  it('an admin can finish the day early; that also closes predictions', () => {
+    const finished = { ...day, matches: day.matches.slice(0, 1), finishedAt: 123 };
+    expect(isDayFinished(finished, '2026-01-01')).toBe(true);
+    expect(isPredictionOpen(finished)).toBe(false);
+    expect(isDayFinished({ ...finished, matches: [] }, '2026-01-01')).toBe(false); // nothing played
+  });
 });
 
 describe('results', () => {

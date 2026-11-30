@@ -259,6 +259,36 @@ const ValidationError = styled.div`
   }
 `;
 
+const FinishedBanner = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  border-radius: ${({ theme }) => theme.borderRadius.lg};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.surface};
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  strong {
+    font-size: 16px;
+  }
+  span {
+    font-size: 14px;
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+  a {
+    color: ${({ theme }) => theme.colors.text.primary};
+  }
+`;
+
 const BottomActions = styled.div`
   margin-top: 8px;
   padding-top: 24px;
@@ -626,6 +656,11 @@ export const GameDayView: React.FC = () => {
   // Achievements earned on this game day
   const dayAchievements = achievementEvents.filter(e => e.gameDayId === gameDay.id);
 
+  // Finishing publishes prediction results at once (otherwise they appear the next day).
+  // Reversible, so no confirmation dialog.
+  const setFinished = (finished: boolean) =>
+    updateGameDay(gameDay.id, { finishedAt: finished ? Date.now() : null }).catch(() => {});
+
   const handleShare = async () => {
     if (!shareCardRef.current) return;
     setIsSharing(true);
@@ -649,6 +684,32 @@ export const GameDayView: React.FC = () => {
           {gameDay.name && gameDay.name !== fmtDayTitle(gameDay.date) && <span className="tag">{gameDay.name}</span>}
         </DaySub>
       </DayHeader>
+
+      {/* Finished: results are final, predictions scored */}
+      {gameDay.finishedAt && (
+        <FinishedBanner role="status">
+          <div>
+            <strong>✓ Ігровий день завершено</strong>
+            <span>
+              {new Date(gameDay.finishedAt).toLocaleString('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} ·
+              результати прогнозів опубліковано
+              {isAdmin && !gameDay.mvpPlayerId && (
+                <>
+                  {' · '}
+                  <a href="#mvp" onClick={e => { e.preventDefault(); document.getElementById('mvp')?.scrollIntoView({ behavior: 'smooth' }); }}>
+                    обери MVP дня
+                  </a>
+                </>
+              )}
+            </span>
+          </div>
+          {isAdmin && (
+            <Button $variant="secondary" $size="sm" onClick={() => setFinished(false)}>
+              Відновити день
+            </Button>
+          )}
+        </FinishedBanner>
+      )}
 
       {/* Match in progress */}
       {gameDay.liveMatch && (
@@ -920,7 +981,7 @@ export const GameDayView: React.FC = () => {
 
       {/* MVP of the day */}
       {gameDay.matches.length > 0 && (
-        <Card>
+        <Card id="mvp">
           <Subtitle>MVP дня</Subtitle>
           <MvpRow>
             <div style={{ flex: 1, minWidth: '200px' }}>
@@ -1015,6 +1076,16 @@ export const GameDayView: React.FC = () => {
 
       {/* Actions at the bottom: the results come first */}
       <BottomActions>
+        {isAdmin && !gameDay.finishedAt && gameDay.matches.length > 0 && (
+          <Button
+            $variant="secondary"
+            onClick={() => setFinished(true)}
+            disabled={!!gameDay.liveMatch}
+            title={gameDay.liveMatch ? 'Спершу заверши матч, що йде наживо' : 'Опублікувати результати дня і прогнозів'}
+          >
+            {gameDay.liveMatch ? 'Спершу заверши матч наживо' : 'Завершити ігровий день'}
+          </Button>
+        )}
         {gameDay.matches.length > 0 && (
           <Button $variant="secondary" onClick={handleShare} disabled={isSharing}>
             {isSharing ? 'Готуємо картинку…' : 'Поділитися'}

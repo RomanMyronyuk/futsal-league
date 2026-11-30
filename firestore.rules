@@ -97,14 +97,14 @@ service cloud.firestore {
 
       // --- Predictions: who wins the day + top scorer ---------------------------
       // One doc per user. Only users linked to a player may predict. The window is
-      // open until the 3rd match of the day has been recorded; until then other
-      // people's picks are hidden.
+      // open until the 3rd match of the day has been recorded (or an admin finished the
+      // day); until then other people's picks are hidden.
       match /predictions/{uid} {
         function gameDay() {
           return get(/databases/$(database)/documents/gameDays/$(gameDayId)).data;
         }
         function isOpen() {
-          return gameDay().get('matches', []).size() < 3;
+          return gameDay().get('matches', []).size() < 3 && gameDay().get('finishedAt', null) == null;
         }
         function linkedPlayer() {
           return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('playerId', null);

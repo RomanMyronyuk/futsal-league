@@ -146,6 +146,12 @@ describe('predictions', () => {
     await assertSucceeds(setDoc(ref, { ...pick('p1'), winnerTeamId: 'B' }));
   });
 
+  it('closes when an admin finishes the day', async () => {
+    await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), 'gameDays', 'd1'), { finishedAt: 1 }));
+    await assertFails(setDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED), pick('p1')));
+    await assertSucceeds(getDocs(collection(as(null), 'gameDays', 'd1', 'predictions')));
+  });
+
   it('closes once the 3rd match is recorded', async () => {
     await setMatches(3);
     await assertFails(setDoc(doc(as(LINKED), 'gameDays', 'd1', 'predictions', LINKED), pick('p1')));

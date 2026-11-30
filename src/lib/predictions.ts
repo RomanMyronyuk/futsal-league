@@ -16,16 +16,19 @@ export interface Prediction {
   updatedAt?: number;
 }
 
-/** Predictions can be made / changed until the 3rd match of the day is recorded. */
-export const isPredictionOpen = (day: GameDay) => day.matches.length < CLOSE_AFTER_MATCHES;
+/** Predictions can be made / changed until the 3rd match is recorded or the day is finished. */
+export const isPredictionOpen = (day: GameDay) => day.matches.length < CLOSE_AFTER_MATCHES && !day.finishedAt;
 
 /** Worth showing the prediction card: today or later, line-ups known, window open. */
 export const isPredictable = (day: GameDay, today = new Date().toISOString().slice(0, 10)) =>
   day.date >= today && isPredictionOpen(day) && day.playerTeamAssignments.length > 0;
 
-/** Results are final once the game day's date has passed (it may still be played today). */
+/**
+ * Results are final when an admin pressed "Завершити ігровий день", or automatically once
+ * the day's date has passed.
+ */
 export const isDayFinished = (day: GameDay, today = new Date().toISOString().slice(0, 10)) =>
-  day.date < today && day.matches.length > 0;
+  day.matches.length > 0 && (!!day.finishedAt || day.date < today);
 
 /** Day winners: first place in the day table; full ties (points, GD, goals) all count. */
 export const dayWinners = (day: GameDay, teams: Team[]): string[] => {
