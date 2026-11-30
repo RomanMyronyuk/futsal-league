@@ -11,6 +11,7 @@ import { GameDayView } from '@/pages/GameDayView';
 import { PlayersPage } from '@/pages/PlayersPage';
 import { TeamsPage } from '@/pages/TeamsPage';
 import { PlayerStatsPage } from '@/pages/PlayerStatsPage';
+import { ChemistryPage } from '@/pages/ChemistryPage';
 import styled, { keyframes } from 'styled-components';
 
 // Loading animation
@@ -137,6 +138,7 @@ const AppContent: React.FC = () => {
           <Route path="/players" element={<PlayersPage />} />
           <Route path="/teams" element={<TeamsPage />} />
           <Route path="/stats" element={<PlayerStatsPage />} />
+          <Route path="/chemistry" element={<ChemistryPage />} />
         </Routes>
       </BrowserRouter>
 

@@ -13,6 +13,7 @@ import { Team, Player, GameDay, Match, PlayerStats, TeamDayStats } from '@/types
 import { computePlayerStats, computeTeamDayStats } from '@/lib/stats';
 import { newId } from '@/lib/id';
 import { computeElo, EloResult } from '@/lib/elo';
+import { ChemistryIndex, computeChemistry } from '@/lib/chemistry';
 import { AchievementEvent, computeAchievementEvents } from '@/lib/achievements';
 
 interface AppContextType {
@@ -54,6 +55,7 @@ interface AppContextType {
   getPlayerStats: () => PlayerStats[];
   achievementEvents: AchievementEvent[];
   elo: EloResult;
+  chemistry: ChemistryIndex;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -257,6 +259,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Statistics (memoized: recomputed only when data changes)
   const playerStats = useMemo(() => computePlayerStats(players, gameDays), [players, gameDays]);
 
+  const chemistry = useMemo(() => computeChemistry(gameDays), [gameDays]);
   const elo = useMemo(() => computeElo(gameDays), [gameDays]);
   const achievementEvents = useMemo(() => computeAchievementEvents(gameDays), [gameDays]);
 
@@ -293,6 +296,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     getPlayerStats,
     achievementEvents,
     elo,
+    chemistry,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
