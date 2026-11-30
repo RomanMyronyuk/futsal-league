@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -207,6 +207,41 @@ const GoalAssist = styled.span`
   font-weight: 400;
 `;
 
+const livePulse = keyframes`
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+`;
+
+const LiveDot = styled.span`
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: ${({ theme }) => theme.colors.error};
+  margin-right: 6px;
+  animation: ${livePulse} 1.2s ease-in-out infinite;
+`;
+
+const LiveBanner = styled(Link)`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  border-radius: ${({ theme }) => theme.borderRadius.lg};
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.1);
+  color: ${({ theme }) => theme.colors.text.primary};
+  text-decoration: none;
+  font-size: 15px;
+
+  strong {
+    font-family: ${({ theme }) => theme.typography.heading};
+    font-size: 18px;
+  }
+`;
+
 const LineupAlert = styled.div`
   display: flex;
   align-items: center;
@@ -398,6 +433,7 @@ interface GoalInput {
   playerId: string;
   teamId: string;
   assistPlayerId: string; // '' = no assist
+  minute?: number; // kept when editing a match recorded in live mode
 }
 
 export const GameDayView: React.FC = () => {
@@ -590,6 +626,7 @@ export const GameDayView: React.FC = () => {
       playerId: g.playerId,
       teamId: g.teamId,
       ...(g.assistPlayerId ? { assistPlayerId: g.assistPlayerId } : {}),
+      ...(g.minute ? { minute: g.minute } : {}),
     }));
 
     if (editingMatchId) {
@@ -627,6 +664,7 @@ export const GameDayView: React.FC = () => {
         playerId: g.playerId,
         teamId: g.teamId,
         assistPlayerId: g.assistPlayerId || '',
+        minute: g.minute,
       }))
     );
     setShowAddMatch(true);
@@ -656,12 +694,13 @@ export const GameDayView: React.FC = () => {
 
   // Group identical scorer+assist pairs: "Петро ×2 (Іван)"
   const groupGoals = (goals: Goal[]) => {
-    const grouped = new Map<string, { playerId: string; assistPlayerId?: string; count: number }>();
+    const grouped = new Map<string, { playerId: string; assistPlayerId?: string; count: number; minutes: number[] }>();
     goals.forEach(goal => {
       const key = `${goal.playerId}|${goal.assistPlayerId || ''}`;
-      const existing = grouped.get(key);
-      if (existing) existing.count++;
-      else grouped.set(key, { playerId: goal.playerId, assistPlayerId: goal.assistPlayerId, count: 1 });
+      const entry = grouped.get(key) ?? { playerId: goal.playerId, assistPlayerId: goal.assistPlayerId, count: 0, minutes: [] };
+      entry.count++;
+      if (goal.minute) entry.minutes.push(goal.minute);
+      grouped.set(key, entry);
     });
     return Array.from(grouped.values());
   };
@@ -711,6 +750,9 @@ export const GameDayView: React.FC = () => {
               {isSharing ? '⏳ Готуємо...' : '📤 Поділитися'}
             </Button>
           )}
+          {isAdmin && !gameDay.liveMatch && (
+            <Button onClick={() => navigate(`/game-day/${gameDay.id}/live`)}>🔴 Live-режим</Button>
+          )}
           {isAdmin && (
             <Button $variant="secondary" onClick={() => setShowTransfer(true)}>
               🔄 Трансфер
@@ -721,6 +763,20 @@ export const GameDayView: React.FC = () => {
           </Button>
         </HeaderActions>
       </PageHeader>
+
+      {/* Match in progress */}
+      {gameDay.liveMatch && (
+        <LiveBanner to={`/game-day/${gameDay.id}/live`}>
+          <span>
+            <LiveDot /> Наживо: {getTeamName(gameDay.liveMatch.team1Id)}{' '}
+            <strong>
+              {gameDay.liveMatch.score1}:{gameDay.liveMatch.score2}
+            </strong>{' '}
+            {getTeamName(gameDay.liveMatch.team2Id)}
+          </span>
+          <span>{isAdmin ? 'Продовжити →' : 'Дивитись →'}</span>
+        </LiveBanner>
+      )}
 
       {/* Line-up completeness */}
       {lineupReport.matches > 0 && !isLineupComplete(lineupReport) && (
@@ -1091,6 +1147,9 @@ export const GameDayView: React.FC = () => {
                       {goalInfo.count > 1 && ` ×${goalInfo.count}`}
                       {goalInfo.assistPlayerId && (
                         <GoalAssist> (🅰️ {getPlayerName(goalInfo.assistPlayerId)})</GoalAssist>
+                      )}
+                      {goalInfo.minutes.length > 0 && (
+                        <GoalAssist> {goalInfo.minutes.map(m => `${m}'`).join(', ')}</GoalAssist>
                       )}
                       {idx < arr.length - 1 && ', '}
                     </GoalItem>

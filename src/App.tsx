@@ -15,6 +15,7 @@ import { ChemistryPage } from '@/pages/ChemistryPage';
 import { PlayerProfilePage } from '@/pages/PlayerProfilePage';
 import { AdminPage } from '@/pages/AdminPage';
 import { RecordsPage } from '@/pages/RecordsPage';
+import { LivePage } from '@/pages/LivePage';
 import styled, { keyframes } from 'styled-components';
 
 // Loading animation
@@ -138,6 +139,7 @@ const AppContent: React.FC = () => {
           <Route path="/game-day/new" element={<CreateGameDay />} />
           <Route path="/game-day/:id" element={<GameDayView />} />
           <Route path="/game-day/:id/edit" element={<CreateGameDay />} />
+          <Route path="/game-day/:id/live" element={<LivePage />} />
           <Route path="/players" element={<PlayersPage />} />
           <Route path="/players/:id" element={<PlayerProfilePage />} />
           <Route path="/teams" element={<TeamsPage />} />

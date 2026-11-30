@@ -11,7 +11,8 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
-import { Team, Player, GameDay, Match, PlayerStats, TeamDayStats, Season } from '@/types';
+import { Team, Player, GameDay, Match, PlayerStats, TeamDayStats, Season, LiveMatch } from '@/types';
+import { toMatch } from '@/lib/live';
 import { computePlayerStats, computeTeamDayStats } from '@/lib/stats';
 import { newId } from '@/lib/id';
 import { computeElo, EloResult } from '@/lib/elo';
@@ -48,6 +49,14 @@ interface AppContextType {
   addMatch: (gameDayId: string, match: Omit<Match, 'id' | 'gameDayId'>) => Promise<void>;
   updateMatch: (gameDayId: string, matchId: string, match: Partial<Match>) => Promise<void>;
   deleteMatch: (gameDayId: string, matchId: string) => Promise<void>;
+
+  // Live match (read-modify-write in a transaction, so two phones can't clash)
+  updateLiveMatch: (
+    gameDayId: string,
+    update: (live: LiveMatch | null, gameDay: GameDay) => LiveMatch | null
+  ) => Promise<void>;
+  /** Saves the live match as a regular match and clears it */
+  finishLiveMatch: (gameDayId: string) => Promise<void>;
 
   // Player transfers during game day
   transferPlayer: (gameDayId: string, playerId: string, fromTeamId: string, toTeamId: string) => Promise<void>;
@@ -326,6 +335,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }))
     );
 
+  const updateLiveMatch = (
+    gameDayId: string,
+    update: (live: LiveMatch | null, gameDay: GameDay) => LiveMatch | null
+  ) => write('live-матч', () => mutateGameDay(gameDayId, gd => ({ liveMatch: update(gd.liveMatch ?? null, gd) })));
+
+  const finishLiveMatch = (gameDayId: string) =>
+    write('завершення матчу', () =>
+      mutateGameDay(gameDayId, gd => {
+        if (!gd.liveMatch) return { liveMatch: null };
+        return { matches: [...gd.matches, toMatch(gd.liveMatch, newId(), gameDayId)], liveMatch: null };
+      })
+    );
+
   const transferPlayer = (gameDayId: string, playerId: string, fromTeamId: string, toTeamId: string) =>
     write('трансфер', () =>
       mutateGameDay(gameDayId, gd => ({
@@ -385,6 +407,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     updateMatch,
     deleteMatch,
     transferPlayer,
+    updateLiveMatch,
+    finishLiveMatch,
     seasons,
     addSeason,
     updateSeason,
