@@ -9,9 +9,12 @@ import {
   runTransaction,
   getDocFromCache,
   updateDoc,
+  arrayUnion,
+  arrayRemove,
+  increment,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
-import { Team, Player, GameDay, Match, PlayerStats, TeamDayStats, Season, LiveMatch } from '@/types';
+import { Team, Player, GameDay, Goal, Match, PlayerStats, TeamDayStats, Season, LiveMatch } from '@/types';
 import { toMatch } from '@/lib/live';
 import { computePlayerStats, computeTeamDayStats } from '@/lib/stats';
 import { newId } from '@/lib/id';
@@ -51,13 +54,19 @@ interface AppContextType {
   updateMatch: (gameDayId: string, matchId: string, match: Partial<Match>) => Promise<void>;
   deleteMatch: (gameDayId: string, matchId: string) => Promise<void>;
 
-  // Live match (read-modify-write in a transaction, so two phones can't clash)
-  updateLiveMatch: (
-    gameDayId: string,
-    update: (live: LiveMatch | null, gameDay: GameDay) => LiveMatch | null
-  ) => Promise<void>;
-  /** Saves the live match as a regular match and clears it */
-  finishLiveMatch: (gameDayId: string) => Promise<void>;
+  // Live match. Optimistic: plain field writes that Firestore applies to the local cache
+  // immediately (the UI updates before the server answers). Goals use atomic
+  // arrayUnion/increment, so two phones recording at once don't overwrite each other.
+  live: {
+    start: (gameDayId: string, match: LiveMatch) => Promise<void>;
+    addGoal: (gameDayId: string, goal: Goal, side: 1 | 2) => Promise<void>;
+    removeGoal: (gameDayId: string, goal: Goal, side: 1 | 2) => Promise<void>;
+    pause: (gameDayId: string, elapsedMs: number) => Promise<void>;
+    resume: (gameDayId: string, now: number) => Promise<void>;
+    /** Saves the live match as a regular match and clears it */
+    finish: (gameDayId: string, match: LiveMatch) => Promise<void>;
+    cancel: (gameDayId: string) => Promise<void>;
+  };
 
   // Player transfers during game day
   transferPlayer: (gameDayId: string, playerId: string, fromTeamId: string, toTeamId: string) => Promise<void>;
@@ -284,8 +293,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return { ...gameDay, id };
   };
 
-  const updateGameDay = (id: string, gameDay: Partial<GameDay>) =>
-    write('оновлення ігрового дня', () =>
+  const updateGameDay = (id: string, gameDay: Partial<GameDay>) => {
+    const { id: _id, ...fields } = gameDay;
+    // Simple field changes (name, MVP, ...) are written directly: instant, no transaction
+    if (!fields.playerTeamAssignments && !fields.matches) {
+      return write('оновлення ігрового дня', () => updateDoc(doc(db, 'gameDays', id), fields));
+    }
+    return write('оновлення ігрового дня', () =>
       mutateGameDay(id, current => {
         const { id: _ignored, ...data } = gameDay;
         if (!data.playerTeamAssignments) return data;
@@ -299,6 +313,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return data;
       })
     );
+  };
 
   const deleteGameDay = (id: string) =>
     write('видалення ігрового дня', () => deleteDoc(doc(db, 'gameDays', id)));
@@ -315,11 +330,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const getActiveGameDay = () => gameDays.find(gd => gd.isActive);
 
   // Matches
+  // arrayUnion is atomic on the server and applied locally at once (optimistic)
   const addMatch = (gameDayId: string, match: Omit<Match, 'id' | 'gameDayId'>) =>
     write('додавання матчу', () =>
-      mutateGameDay(gameDayId, gd => ({
-        matches: [...gd.matches, { ...match, id: newId(), gameDayId }],
-      }))
+      updateDoc(doc(db, 'gameDays', gameDayId), { matches: arrayUnion({ ...match, id: newId(), gameDayId }) })
     );
 
   const updateMatch = (gameDayId: string, matchId: string, match: Partial<Match>) =>
@@ -336,18 +350,38 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }))
     );
 
-  const updateLiveMatch = (
-    gameDayId: string,
-    update: (live: LiveMatch | null, gameDay: GameDay) => LiveMatch | null
-  ) => write('live-матч', () => mutateGameDay(gameDayId, gd => ({ liveMatch: update(gd.liveMatch ?? null, gd) })));
-
-  const finishLiveMatch = (gameDayId: string) =>
-    write('завершення матчу', () =>
-      mutateGameDay(gameDayId, gd => {
-        if (!gd.liveMatch) return { liveMatch: null };
-        return { matches: [...gd.matches, toMatch(gd.liveMatch, newId(), gameDayId)], liveMatch: null };
-      })
-    );
+  const liveRef = (gameDayId: string) => doc(db, 'gameDays', gameDayId);
+  const live: AppContextType['live'] = {
+    start: (gameDayId, match) => write('початок матчу', () => updateDoc(liveRef(gameDayId), { liveMatch: match })),
+    addGoal: (gameDayId, goal, side) =>
+      write('гол', () =>
+        updateDoc(liveRef(gameDayId), {
+          'liveMatch.goals': arrayUnion(goal),
+          [`liveMatch.score${side}`]: increment(1),
+        })
+      ),
+    removeGoal: (gameDayId, goal, side) =>
+      write('скасування голу', () =>
+        updateDoc(liveRef(gameDayId), {
+          'liveMatch.goals': arrayRemove(goal),
+          [`liveMatch.score${side}`]: increment(-1),
+        })
+      ),
+    pause: (gameDayId, elapsedMs) =>
+      write('пауза', () =>
+        updateDoc(liveRef(gameDayId), { 'liveMatch.runningSince': null, 'liveMatch.elapsedMs': elapsedMs })
+      ),
+    resume: (gameDayId, now) =>
+      write('продовження', () => updateDoc(liveRef(gameDayId), { 'liveMatch.runningSince': now })),
+    finish: (gameDayId, match) =>
+      write('завершення матчу', () =>
+        updateDoc(liveRef(gameDayId), {
+          matches: arrayUnion(toMatch(match, newId(), gameDayId)),
+          liveMatch: null,
+        })
+      ),
+    cancel: gameDayId => write('скасування матчу', () => updateDoc(liveRef(gameDayId), { liveMatch: null })),
+  };
 
   const transferPlayer = (gameDayId: string, playerId: string, fromTeamId: string, toTeamId: string) =>
     write('трансфер', () =>
@@ -408,8 +442,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     updateMatch,
     deleteMatch,
     transferPlayer,
-    updateLiveMatch,
-    finishLiveMatch,
+    live,
     seasons,
     addSeason,
     updateSeason,

@@ -618,14 +618,15 @@ export const GameDayView: React.FC = () => {
         goals,
       });
     } else {
-      await addMatch(gameDay.id, {
+      // Optimistic: shown at once from the local cache, synced in the background
+      addMatch(gameDay.id, {
         team1Id,
         team2Id,
         score1,
         score2,
         goals,
         timestamp: Date.now(),
-      });
+      }).catch(() => {});
     }
 
     resetForm();

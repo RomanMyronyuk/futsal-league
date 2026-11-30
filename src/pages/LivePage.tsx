@@ -7,15 +7,11 @@ import { Container, Card, Subtitle, Button, Select, Label, FormGroup, EmptyState
 import { Goal, LiveMatch, Player } from '@/types';
 import { getPlayerTeamAtTime, sortMatches } from '@/lib/stats';
 import {
-  addLiveGoal,
   formatClock,
   goalMinute,
   liveElapsedMs,
   newLiveMatch,
-  pauseLive,
-  resumeLive,
   suggestNextMatch,
-  undoLastGoal,
   RotationMode,
   ROTATION_LABELS,
   crossedSignals,
@@ -296,7 +292,7 @@ type Picker = { teamId: string; step: 'scorer' } | { teamId: string; step: 'assi
 
 export const LivePage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
-  const { getGameDay, teams, players, updateLiveMatch, finishLiveMatch } = useApp();
+  const { getGameDay, teams, players, live: liveOps } = useApp();
   const { isAdmin } = useAuth();
   const gameDay = getGameDay(id);
   const live = gameDay?.liveMatch ?? null;
@@ -346,7 +342,6 @@ export const LivePage: React.FC = () => {
   }, [live, remainingMs, isAdmin, signalsOn]);
 
   const [picker, setPicker] = useState<Picker | null>(null);
-  const [busy, setBusy] = useState(false);
   const [rotation, setRotationState] = useState<RotationMode>(() => {
     try {
       return (localStorage.getItem(ROTATION_KEY) as RotationMode) === 'winner-stays' ? 'winner-stays' : 'round-robin';
@@ -414,42 +409,39 @@ export const LivePage: React.FC = () => {
     );
   }
 
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    try {
-      await fn();
-    } finally {
-      setBusy(false);
-    }
+  // Optimistic: the write is applied to the local cache at once and the screen updates
+  // immediately; we don't wait for the server (errors are reported by the context).
+  const fire = (op: Promise<unknown>) => {
+    op.catch(() => {});
   };
 
   const start = () => {
+    if (live) return; // double tap / already started on another phone
     try {
       localStorage.setItem(DURATION_KEY, String(duration));
     } catch {
       // not remembered, fine
     }
-    return run(() =>
-      updateLiveMatch(gameDay.id, current => current ?? newLiveMatch(team1Id, team2Id, duration, Date.now()))
-    );
+    fire(liveOps.start(gameDay.id, newLiveMatch(team1Id, team2Id, duration, Date.now())));
   };
 
   const recordGoal = (teamId: string, scorerId: string, assistId?: string) => {
     setPicker(null);
-    const at = Date.now();
-    return run(() =>
-      updateLiveMatch(gameDay.id, current => {
-        if (!current) return current;
-        const goal: Goal = {
-          id: newId(),
-          playerId: scorerId,
-          teamId,
-          minute: goalMinute(current, at),
-          ...(assistId ? { assistPlayerId: assistId } : {}),
-        };
-        return addLiveGoal(current, goal);
-      })
-    );
+    if (!live) return;
+    const goal: Goal = {
+      id: newId(),
+      playerId: scorerId,
+      teamId,
+      minute: goalMinute(live, Date.now()),
+      ...(assistId ? { assistPlayerId: assistId } : {}),
+    };
+    fire(liveOps.addGoal(gameDay.id, goal, teamId === live.team1Id ? 1 : 2));
+  };
+
+  const undoGoal = () => {
+    const last = live?.goals[live.goals.length - 1];
+    if (!live || !last) return;
+    fire(liveOps.removeGoal(gameDay.id, last, last.teamId === live.team1Id ? 1 : 2));
   };
 
   const playersAtKickoff = (lm: LiveMatch, teamId: string): Player[] =>
@@ -522,7 +514,7 @@ export const LivePage: React.FC = () => {
             <BigButton
               style={{ width: '100%' }}
               onClick={start}
-              disabled={busy || !team1Id || !team2Id || team1Id === team2Id}
+              disabled={!team1Id || !team2Id || team1Id === team2Id}
             >
               Почати матч
             </BigButton>
@@ -593,27 +585,27 @@ export const LivePage: React.FC = () => {
         {isAdmin && (
           <>
             <GoalButtons>
-              <BigButton $color={teamColor(live.team1Id)} onClick={() => setPicker({ teamId: live.team1Id, step: 'scorer' })} disabled={busy}>
+              <BigButton $color={teamColor(live.team1Id)} onClick={() => setPicker({ teamId: live.team1Id, step: 'scorer' })} >
                 ⚽ Гол {teamName(live.team1Id)}
               </BigButton>
-              <BigButton $color={teamColor(live.team2Id)} onClick={() => setPicker({ teamId: live.team2Id, step: 'scorer' })} disabled={busy}>
+              <BigButton $color={teamColor(live.team2Id)} onClick={() => setPicker({ teamId: live.team2Id, step: 'scorer' })} >
                 ⚽ Гол {teamName(live.team2Id)}
               </BigButton>
             </GoalButtons>
             <Controls>
               {paused ? (
-                <Button $variant="secondary" onClick={() => run(() => updateLiveMatch(gameDay.id, c => c && resumeLive(c, Date.now())))}>
+                <Button $variant="secondary" onClick={() => fire(liveOps.resume(gameDay.id, Date.now()))}>
                   ▶️ Продовжити
                 </Button>
               ) : (
-                <Button $variant="secondary" onClick={() => run(() => updateLiveMatch(gameDay.id, c => c && pauseLive(c, Date.now())))}>
+                <Button $variant="secondary" onClick={() => fire(liveOps.pause(gameDay.id, liveElapsedMs(live, Date.now())))}>
                   ⏸ Пауза
                 </Button>
               )}
               <Button
                 $variant="ghost"
-                disabled={live.goals.length === 0 || busy}
-                onClick={() => run(() => updateLiveMatch(gameDay.id, c => c && undoLastGoal(c)))}
+                disabled={live.goals.length === 0}
+                onClick={undoGoal}
               >
                 ↶ Скасувати гол
               </Button>
@@ -651,15 +643,13 @@ export const LivePage: React.FC = () => {
         <Card>
           <ButtonGroupWide>
             <BigButton
-              onClick={() => window.confirm(`Завершити матч з рахунком ${live.score1}:${live.score2}?`) && run(() => finishLiveMatch(gameDay.id))}
-              disabled={busy}
+              onClick={() => window.confirm(`Завершити матч з рахунком ${live.score1}:${live.score2}?`) && fire(liveOps.finish(gameDay.id, live))}
             >
               🏁 Завершити матч
             </BigButton>
             <Button
               $variant="ghost"
-              onClick={() => window.confirm('Скасувати матч? Рахунок і голи не збережуться.') && run(() => updateLiveMatch(gameDay.id, () => null))}
-              disabled={busy}
+              onClick={() => window.confirm('Скасувати матч? Рахунок і голи не збережуться.') && fire(liveOps.cancel(gameDay.id))}
             >
               ✕ Скасувати матч
             </Button>
