@@ -158,14 +158,14 @@ const GoalsList = styled.div`
   }
 `;
 
+// Plain inline (not flex): flex would turn ", " into a separate item and break spacing
 const GoalItem = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  
+  display: inline;
+
   &::before {
     content: '⚽';
     font-size: 12px;
+    margin-right: 4px;
   }
 `;
 
