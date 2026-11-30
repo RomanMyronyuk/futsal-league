@@ -7,6 +7,8 @@ import {
   onSnapshot,
   writeBatch,
   runTransaction,
+  getDocFromCache,
+  updateDoc,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
 import { Team, Player, GameDay, Match, PlayerStats, TeamDayStats } from '@/types';
@@ -66,18 +68,33 @@ const DEFAULT_TEAMS: Team[] = [
   { id: '3', name: 'Червоні', color: '#F44336' },
 ];
 
-/** Runs a write and surfaces failures to the user instead of failing silently. */
-const write = async <T,>(label: string, fn: () => Promise<T>): Promise<T> => {
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+const reportWriteError = (label: string, error: unknown) => {
+  console.error(`Error: ${label}`, error);
+  const code = (error as { code?: string })?.code;
+  alert(
+    code === 'permission-denied'
+      ? 'Немає прав на редагування. Увійдіть як адміністратор.'
+      : `Не вдалося зберегти зміни (${label}). Спробуйте ще раз.`
+  );
+};
+
+/**
+ * Runs a write and surfaces failures to the user instead of failing silently.
+ * Offline, Firestore applies the write to the local cache immediately but the promise only
+ * resolves after syncing with the server, so we don't wait for it (the UI updates from the
+ * cache and the write is sent when the connection comes back).
+ */
+const write = async (label: string, fn: () => Promise<unknown>): Promise<void> => {
+  if (isOffline()) {
+    fn().catch(error => reportWriteError(label, error));
+    return;
+  }
   try {
-    return await fn();
+    await fn();
   } catch (error) {
-    console.error(`Error: ${label}`, error);
-    const code = (error as { code?: string })?.code;
-    alert(
-      code === 'permission-denied'
-        ? 'Немає прав на редагування. Увійдіть як адміністратор.'
-        : `Не вдалося зберегти зміни (${label}). Спробуйте ще раз.`
-    );
+    reportWriteError(label, error);
     throw error;
   }
 };
@@ -86,14 +103,22 @@ const write = async <T,>(label: string, fn: () => Promise<T>): Promise<T> => {
  * Read-modify-write of a single game day inside a Firestore transaction.
  * Prevents two admins editing the same game day at once from overwriting each other.
  */
-const mutateGameDay = (gameDayId: string, mutate: (gameDay: GameDay) => Partial<GameDay>) =>
-  runTransaction(db, async tx => {
-    const ref = doc(db, 'gameDays', gameDayId);
+const mutateGameDay = async (gameDayId: string, mutate: (gameDay: GameDay) => Partial<GameDay>) => {
+  const ref = doc(db, 'gameDays', gameDayId);
+  // Transactions need the server. Offline, apply the change on top of the cached copy;
+  // it is queued and synced automatically once online.
+  if (isOffline()) {
+    const snap = await getDocFromCache(ref);
+    const current = { id: snap.id, ...snap.data() } as GameDay;
+    return updateDoc(ref, mutate(current));
+  }
+  return runTransaction(db, async tx => {
     const snap = await tx.get(ref);
     if (!snap.exists()) throw new Error(`Game day ${gameDayId} not found`);
     const current = { id: snap.id, ...snap.data() } as GameDay;
     tx.update(ref, mutate(current));
   });
+};
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [teams, setTeams] = useState<Team[]>([]);
@@ -101,6 +126,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [gameDays, setGameDays] = useState<GameDay[]>([]);
   const [loaded, setLoaded] = useState({ teams: false, players: false, gameDays: false });
   const [isFirebaseConnected, setIsFirebaseConnected] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => !isOffline());
+
+  useEffect(() => {
+    const update = () => setIsOnline(!isOffline());
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
 
   // Real-time listeners
   useEffect(() => {
@@ -115,6 +151,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     const unsubTeams = onSnapshot(
       collection(db, 'teams'),
+      { includeMetadataChanges: true },
       snapshot => {
         setTeams(
           snapshot.empty
@@ -272,7 +309,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const value: AppContextType = {
     isLoading,
-    isFirebaseConnected,
+    isFirebaseConnected: isFirebaseConnected && isOnline,
     teams,
     addTeam,
     updateTeam,

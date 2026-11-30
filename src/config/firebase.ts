@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { initializeFirestore } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 
 // Firebase configuration
@@ -18,8 +18,11 @@ const app = initializeApp(firebaseConfig);
 
 // Initialize Firestore.
 // ignoreUndefinedProperties: optional fields (e.g. goal.assistPlayerId) may be undefined.
+// persistentLocalCache: data stays available offline (PWA) and offline writes are queued
+// and synced automatically when the connection comes back.
 export const db = initializeFirestore(app, {
   ignoreUndefinedProperties: true,
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 
 // Initialize Firebase Auth

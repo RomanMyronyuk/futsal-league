@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import styled, { keyframes } from 'styled-components';
 import { useAuth } from '@/context/AuthContext';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 
 // Main navigation container with glass morphism effect
 const Nav = styled.nav`
@@ -453,6 +454,7 @@ export const Navigation: React.FC = () => {
   
   const { user, isAuthenticated, isAdmin, signIn, signOut, error, clearError } = useAuth();
 
+  const install = useInstallPrompt();
   const closeMenu = () => setIsOpen(false);
 
   const navItems = [
@@ -529,6 +531,18 @@ export const Navigation: React.FC = () => {
             
             {/* Auth section */}
             <UserSection>
+              {install && (
+                <AuthButton
+                  $variant="logout"
+                  onClick={() => {
+                    closeMenu();
+                    install();
+                  }}
+                  title="Встановити як застосунок"
+                >
+                  📲 Встановити
+                </AuthButton>
+              )}
               {isAuthenticated && user ? (
                 <>
                   <UserInfo>

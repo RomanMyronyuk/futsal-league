@@ -145,10 +145,13 @@ const AppContent: React.FC = () => {
       </BrowserRouter>
 
       {/* Connection status badge */}
-      <ConnectionStatus $connected={isFirebaseConnected}>
+      <ConnectionStatus
+        $connected={isFirebaseConnected}
+        title={isFirebaseConnected ? 'Дані синхронізовано' : 'Немає зʼєднання: зміни збережуться і синхронізуються пізніше'}
+      >
         <StatusDot $connected={isFirebaseConnected} />
-        <StatusIcon>{isFirebaseConnected ? '☁️' : '💾'}</StatusIcon>
-        {isFirebaseConnected ? 'Firebase' : 'Локально'}
+        <StatusIcon>{isFirebaseConnected ? '☁️' : '📴'}</StatusIcon>
+        {isFirebaseConnected ? 'Онлайн' : 'Офлайн'}
       </ConnectionStatus>
     </>
   );
