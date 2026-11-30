@@ -7,11 +7,14 @@ import { Container, Button, SectionLabel, EmptyState } from '@/components/UI';
 import {
   CounterChip,
   daysWord,
+  fmtDaySub,
+  fmtDayTitle,
   GameDayCard,
   HeroMatch,
   matchesWord,
 } from '@/components/Scoreboard';
-import { BibIcon, DuoIcon, PlusIcon } from '@/components/Icons';
+import { BibIcon, ChevronIcon, DuoIcon, PlusIcon } from '@/components/Icons';
+import { StandingsTable } from '@/components/StandingsTable';
 import { sortGameDaysChronologically } from '@/lib/stats';
 
 const PAGE = 12;
@@ -66,6 +69,90 @@ const Counters = styled.div`
 
   > span {
     background: ${({ theme }) => theme.colors.background};
+  }
+`;
+
+const LatestDay = styled(Link)`
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border-radius: ${({ theme }) => theme.borderRadius.xl};
+  background: ${({ theme }) => theme.colors.surface};
+  border: 1px solid #2a2b27;
+  color: ${({ theme }) => theme.colors.text.primary};
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    background: #1f201e;
+    border-color: ${({ theme }) => theme.colors.border};
+
+    .open {
+      background: ${({ theme }) => theme.colors.secondaryHover};
+    }
+  }
+
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  }
+  .kicker {
+    font-size: 14px;
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+  .title {
+    font-size: 40px;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .sub {
+    font-size: 14px;
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+  .chevron {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: ${({ theme }) => theme.colors.secondary};
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 48px;
+    border-radius: ${({ theme }) => theme.borderRadius.md};
+    background: ${({ theme }) => theme.colors.secondary};
+    font-size: 16px;
+    font-weight: 600;
+    transition: background 0.15s ease;
+  }
+
+  @media (max-width: 600px) {
+    padding: 16px 12px;
+
+    .head {
+      padding: 4px 4px 0;
+    }
+    .title {
+      font-size: 33px;
+    }
   }
 `;
 
@@ -151,7 +238,7 @@ const Grid = styled.div`
 `;
 
 export const GameDaysList: React.FC = () => {
-  const { gameDays, teams } = useApp();
+  const { gameDays, teams, getTeamDayStats } = useApp();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [shown, setShown] = useState(PAGE);
@@ -161,16 +248,10 @@ export const GameDaysList: React.FC = () => {
   const days = useMemo(() => sortGameDaysChronologically(gameDays).reverse(), [gameDays]);
   const totalMatches = gameDays.reduce((s, d) => s + d.matches.length, 0);
 
-  // Latest matches across all days (newest first)
-  const recent = useMemo(
-    () =>
-      days
-        .flatMap(d => [...d.matches].sort((a, b) => b.timestamp - a.timestamp).map(m => ({ m, day: d })))
-        .slice(0, 1),
-    [days]
-  );
   const liveDay = days.find(d => d.liveMatch);
-  const last = recent[0];
+  // Most recent game day that has results: its table is the first thing on the page
+  const latestDay = days.find(d => d.matches.length > 0);
+  const latestTable = latestDay ? getTeamDayStats(latestDay.id).filter(t => t.matchesPlayed > 0) : [];
 
   // "Записати матч": today's game day if it exists, otherwise create one
   const today = new Date().toISOString().slice(0, 10);
@@ -184,35 +265,37 @@ export const GameDaysList: React.FC = () => {
         <Watermark aria-hidden="true">FUTSAL</Watermark>
         <VisuallyHidden as="h1">Ігрові дні</VisuallyHidden>
 
-        {days.length > 0 && (
-          <Counters>
-            <CounterChip value={days.length} label={daysWord(days.length)} />
-            <CounterChip value={totalMatches} label={matchesWord(totalMatches)} />
-          </Counters>
+        {latestDay && latestTable.length > 0 && (
+          <LatestDay to={`/game-day/${latestDay.id}`} aria-label={`Відкрити ігровий день ${fmtDayTitle(latestDay.date)}`}>
+            <div className="head">
+              <div>
+                <span className="kicker">Останній ігровий день</span>
+                <span className="title">{fmtDayTitle(latestDay.date)}</span>
+                <span className="sub">
+                  {fmtDaySub(latestDay.date)} · {latestDay.matches.length} {matchesWord(latestDay.matches.length)}
+                </span>
+              </div>
+              <span className="chevron" aria-hidden="true">
+                <ChevronIcon />
+              </span>
+            </div>
+            <StandingsTable stats={latestTable} />
+            <span className="open">
+              Відкрити день: матчі, голи, MVP
+              <ChevronIcon size={18} />
+            </span>
+          </LatestDay>
         )}
 
-        {liveDay?.liveMatch ? (
-          <div style={{ position: 'relative', paddingTop: 8 }}>
-            <HeroMatch
-              match={{ ...liveDay.liveMatch, id: 'live', gameDayId: liveDay.id, timestamp: liveDay.liveMatch.startedAt }}
-              team1={team(liveDay.liveMatch.team1Id)}
-              team2={team(liveDay.liveMatch.team2Id)}
-              to={`/game-day/${liveDay.id}/live`}
-              tag="Наживо"
-              caption="Матч триває · дивитись"
-            />
-          </div>
-        ) : (
-          last && (
-            <div style={{ position: 'relative', paddingTop: 8 }}>
-              <HeroMatch
-                match={last.m}
-                team1={team(last.m.team1Id)}
-                team2={team(last.m.team2Id)}
-                to={`/game-day/${last.day.id}`}
-              />
-            </div>
-          )
+        {liveDay?.liveMatch && (
+          <HeroMatch
+            match={{ ...liveDay.liveMatch, id: 'live', gameDayId: liveDay.id, timestamp: liveDay.liveMatch.startedAt }}
+            team1={team(liveDay.liveMatch.team1Id)}
+            team2={team(liveDay.liveMatch.team2Id)}
+            to={`/game-day/${liveDay.id}/live`}
+            tag="Наживо"
+            caption="Матч триває · дивитись"
+          />
         )}
 
         <Actions>
@@ -240,6 +323,13 @@ export const GameDaysList: React.FC = () => {
             </Button>
           )}
         </SectionHead>
+
+        {days.length > 0 && (
+          <Counters>
+            <CounterChip value={days.length} label={daysWord(days.length)} />
+            <CounterChip value={totalMatches} label={matchesWord(totalMatches)} />
+          </Counters>
+        )}
 
         {days.length === 0 ? (
           <EmptyState>
