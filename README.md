@@ -80,18 +80,27 @@ npm run dev
 
 ### Крок 4: Налаштуйте правила безпеки
 
-Для тестового режиму (відкритий доступ):
+Правила лежать у репозиторії: `firestore.rules`.
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
-    }
-  }
-}
+- **Читати** дані може будь-хто (гості бачать таблиці та статистику).
+- **Записувати** можуть лише адміни — користувачі, чий `uid` є в колекції `admins`.
+- Просто бути залогіненим недостатньо: API-ключ Firebase публічний, тож будь-хто може створити акаунт через REST API.
+
+**Як додати адміна:**
+1. Firebase Console → Authentication → Users → створіть користувача (або знайдіть існуючого) і скопіюйте його **User UID**.
+2. Firestore Database → Start collection → `admins` → Document ID = цей UID (поля довільні, напр. `email: "..."`).
+
+**Як задеплоїти правила:**
+
+```bash
+npm i -g firebase-tools
+firebase login
+firebase deploy --only firestore:rules
 ```
+
+(Або скопіюйте вміст `firestore.rules` у Firebase Console → Firestore → Rules → Publish.)
+
+> ⚠️ Не використовуйте `allow read, write: if true` у продакшені.
 
 ### Крок 5: Додайте конфігурацію в проект
 

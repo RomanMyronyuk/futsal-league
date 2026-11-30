@@ -85,7 +85,7 @@ const RowNumber = styled.span`
 
 export const PlayersPage: React.FC = () => {
   const { players, addPlayer, updatePlayer, deletePlayer } = useApp();
-  const { isAuthenticated } = useAuth();
+  const { isAdmin } = useAuth();
   const [showAdd, setShowAdd] = useState(false);
   const [newPlayerName, setNewPlayerName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -141,7 +141,7 @@ export const PlayersPage: React.FC = () => {
           <Title style={{ margin: 0 }}>Гравці</Title>
           <PlayerCount>{players.length}</PlayerCount>
         </div>
-        {isAuthenticated && (
+        {isAdmin && (
           <Button onClick={() => setShowAdd(!showAdd)}>
             {showAdd ? 'Скасувати' : '+ Додати гравця'}
           </Button>
@@ -184,7 +184,7 @@ export const PlayersPage: React.FC = () => {
                 <tr>
                   <Th style={{ width: '50px' }}>#</Th>
                   <Th>Гравець</Th>
-                  {isAuthenticated && <Th style={{ width: '150px', textAlign: 'right' }}>Дії</Th>}
+                  {isAdmin && <Th style={{ width: '150px', textAlign: 'right' }}>Дії</Th>}
                 </tr>
               </thead>
               <tbody>
@@ -210,7 +210,7 @@ export const PlayersPage: React.FC = () => {
                         </PlayerInfo>
                       )}
                     </Td>
-                    {isAuthenticated && (
+                    {isAdmin && (
                       <Td style={{ textAlign: 'right' }}>
                         <ButtonGroup style={{ justifyContent: 'flex-end' }}>
                           {editingId === player.id ? (

@@ -451,7 +451,7 @@ export const Navigation: React.FC = () => {
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   
-  const { user, isAuthenticated, signIn, signOut, error, clearError } = useAuth();
+  const { user, isAuthenticated, isAdmin, signIn, signOut, error, clearError } = useAuth();
 
   const closeMenu = () => setIsOpen(false);
 
@@ -534,6 +534,7 @@ export const Navigation: React.FC = () => {
                     <UserAvatar>{displayName[0].toUpperCase()}</UserAvatar>
                     <UserName>{displayName}</UserName>
                   </UserInfo>
+                  {!isAdmin && <GuestBadge title="Немає прав на редагування">Лише перегляд</GuestBadge>}
                   <AuthButton $variant="logout" onClick={handleLogout}>
                     Вийти
                   </AuthButton>

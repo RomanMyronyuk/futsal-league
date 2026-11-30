@@ -132,18 +132,18 @@ const FormCard = styled(Card)`
 export const CreateGameDay: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { players, teams, addGameDay, updateGameDay, getGameDay } = useApp();
-  const { isAuthenticated } = useAuth();
+  const { isAdmin, isLoading: isAuthLoading } = useAuth();
   const navigate = useNavigate();
 
   const isEditMode = !!id;
   const existingGameDay = id ? getGameDay(id) : undefined;
 
-  // Redirect if not authenticated
+  // Redirect if not an admin (wait until auth state is known)
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthLoading && !isAdmin) {
       navigate('/');
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAdmin, isAuthLoading, navigate]);
 
   // Form state
   const [name, setName] = useState('');

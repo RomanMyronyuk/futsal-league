@@ -348,7 +348,7 @@ interface PlayerGoalInput {
 export const GameDayView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAdmin } = useAuth();
   const {
     getGameDay,
     teams,
@@ -649,7 +649,7 @@ export const GameDayView: React.FC = () => {
           </DateBadge>
         </div>
         <HeaderActions>
-          {isAuthenticated && (
+          {isAdmin && (
             <Button $variant="secondary" onClick={() => setShowTransfer(true)}>
               🔄 Трансфер
             </Button>
@@ -716,13 +716,13 @@ export const GameDayView: React.FC = () => {
       <Card>
         <MobileStack style={{ marginBottom: '20px' }}>
           <Subtitle style={{ margin: 0, flex: 1 }}>⚽ Матчі</Subtitle>
-          {isAuthenticated && !showAddMatch && (
+          {isAdmin && !showAddMatch && (
             <Button onClick={() => setShowAddMatch(true)}>+ Додати матч</Button>
           )}
         </MobileStack>
 
         {/* Add/Edit Match Form */}
-        {isAuthenticated && showAddMatch && (
+        {isAdmin && showAddMatch && (
           <FormCard>
             <Subtitle style={{ fontSize: '16px', marginBottom: '20px' }}>
               {editingMatchId ? '✏️ Редагування матчу' : '🆕 Новий матч'}
@@ -894,7 +894,7 @@ export const GameDayView: React.FC = () => {
                     {getTeamName(match.team2Id)}
                   </TeamBadge>
                 </MatchTeams>
-                {isAuthenticated && (
+                {isAdmin && (
                   <ButtonGroup>
                     <Button
                       $variant="secondary"
@@ -937,7 +937,7 @@ export const GameDayView: React.FC = () => {
       </Card>
 
       {/* Transfer Modal */}
-      {isAuthenticated && showTransfer && (
+      {isAdmin && showTransfer && (
         <Modal onClick={() => setShowTransfer(false)}>
           <ModalContent onClick={e => e.stopPropagation()}>
             <Subtitle>🔄 Трансфер гравця</Subtitle>

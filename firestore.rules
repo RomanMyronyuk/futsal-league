@@ -1,0 +1,59 @@
+rules_version = '2';
+
+// Futsal League — Firestore security rules.
+//
+// Everyone (including guests) can READ league data.
+// Only admins can WRITE. An admin is a signed-in user whose uid has a
+// document in the `admins` collection. Being merely signed in is NOT enough:
+// the web API key is public, so anyone can create an email/password account
+// through the Firebase Auth REST API.
+//
+// Admin docs are managed manually in the Firebase Console (admins/{uid}).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Admin allowlist: a user may check only their own admin status.
+    // Nobody can modify it from the client.
+    match /admins/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /teams/{teamId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /players/{playerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /gameDays/{gameDayId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      // Future subcollections (e.g. matches, MVP votes) follow the same rule
+      // unless overridden explicitly.
+      match /{document=**} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

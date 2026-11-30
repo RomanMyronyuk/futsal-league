@@ -5,7 +5,8 @@ import {
   onAuthStateChanged,
   User as FirebaseUser,
 } from 'firebase/auth';
-import { auth } from '@/config/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from '@/config/firebase';
 
 interface User {
   uid: string;
@@ -18,6 +19,9 @@ interface AuthContextType {
   
   // Whether user is authenticated
   isAuthenticated: boolean;
+
+  // Whether user is an admin (has a doc in `admins/{uid}`) and may edit data
+  isAdmin: boolean;
   
   // Loading state while checking auth
   isLoading: boolean;
@@ -40,18 +44,29 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   // Listen to auth state changes
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+      setIsLoading(true);
       if (firebaseUser) {
         setUser({
           uid: firebaseUser.uid,
           email: firebaseUser.email,
         });
+        // Admin status is the source of truth for write access (see firestore.rules)
+        try {
+          const adminDoc = await getDoc(doc(db, 'admins', firebaseUser.uid));
+          setIsAdmin(adminDoc.exists());
+        } catch (err) {
+          console.error('Error checking admin status:', err);
+          setIsAdmin(false);
+        }
       } else {
         setUser(null);
+        setIsAdmin(false);
       }
       setIsLoading(false);
     });
@@ -99,6 +114,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const value: AuthContextType = {
     user,
     isAuthenticated: !!user,
+    isAdmin,
     isLoading,
     signIn,
     signOut,
