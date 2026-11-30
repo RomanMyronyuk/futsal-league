@@ -60,11 +60,6 @@ const Footer = styled.footer`
     font-weight: 600;
     letter-spacing: -0.02em;
   }
-  span:last-child {
-    font-size: 16px;
-    font-weight: 400;
-    color: ${({ theme }) => theme.colors.text.secondary};
-  }
 
   @media (max-width: 767px) {
     display: none;
@@ -130,7 +125,6 @@ const AppContent: React.FC = () => {
       <Footer>
         <div>
           <span>Futsal League</span>
-          <span>{'{ Ліга друзів }'}</span>
         </div>
       </Footer>
       <UpdatePrompt />
