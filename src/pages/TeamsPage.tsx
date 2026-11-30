@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
+import { BIB_COLORS, BIB_PRESETS } from '@/lib/teamColors';
 import {
   Container,
   Title,
@@ -57,7 +58,6 @@ const ColorInput = styled.input`
   &:focus {
     outline: none;
     border-color: ${({ theme }) => theme.colors.primary};
-    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.primaryLight};
   }
 
   &::-webkit-color-swatch-wrapper {
@@ -74,10 +74,9 @@ const ColorPreview = styled.div<{ $color: string }>`
   padding: 8px 16px;
   background: ${({ $color }) => $color};
   border-radius: ${({ theme }) => theme.borderRadius.md};
-  color: white;
+  color: #0e100f;
   font-weight: 600;
   font-size: 14px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 `;
 
 // Team badge with color
@@ -87,12 +86,10 @@ const TeamBadge = styled.div<{ $color: string }>`
   gap: 10px;
   padding: 8px 16px;
   background: ${({ $color }) => $color};
-  color: white;
+  color: #0e100f;
   border-radius: ${({ theme }) => theme.borderRadius.full};
   font-weight: 600;
   font-size: 14px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  box-shadow: 0 2px 8px ${({ $color }) => `${$color}40`};
 `;
 
 const TeamCount = styled.span`
@@ -128,38 +125,25 @@ const ColorPresetButton = styled.button<{ $color: string; $isSelected: boolean }
   border-radius: ${({ theme }) => theme.borderRadius.full};
   background: ${({ $color }) => $color};
   border: 3px solid ${({ $isSelected }) => 
-    $isSelected ? 'white' : 'transparent'};
+    $isSelected ? '#fffce1' : 'transparent'};
   cursor: pointer;
   transition: all ${({ theme }) => theme.transitions.fast};
   box-shadow: ${({ $isSelected }) => 
-    $isSelected ? '0 0 0 2px rgba(34, 197, 94, 0.5)' : 'none'};
+    $isSelected ? '0 0 0 2px #fffce1' : 'none'};
   
   &:hover {
     transform: scale(1.1);
   }
 `;
 
-const PRESET_COLORS = [
-  '#ef4444', // Red
-  '#f97316', // Orange
-  '#f59e0b', // Amber
-  '#22c55e', // Green
-  '#10b981', // Emerald
-  '#06b6d4', // Cyan
-  '#3b82f6', // Blue
-  '#6366f1', // Indigo
-  '#8b5cf6', // Violet
-  '#ec4899', // Pink
-  '#64748b', // Slate
-  '#1e293b', // Dark
-];
+const PRESET_COLORS = BIB_PRESETS.map(p => p.hex);
 
 export const TeamsPage: React.FC = () => {
   const { teams, addTeam, updateTeam, deleteTeam } = useApp();
   const { isAdmin } = useAuth();
   const [showAdd, setShowAdd] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
-  const [newTeamColor, setNewTeamColor] = useState('#3b82f6');
+  const [newTeamColor, setNewTeamColor] = useState<string>(BIB_COLORS.blue);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [editingColor, setEditingColor] = useState('');
@@ -172,7 +156,7 @@ export const TeamsPage: React.FC = () => {
 
     await addTeam({ name: newTeamName.trim(), color: newTeamColor });
     setNewTeamName('');
-    setNewTeamColor('#3b82f6');
+    setNewTeamColor(BIB_COLORS.blue);
     setShowAdd(false);
   };
 
@@ -216,7 +200,7 @@ export const TeamsPage: React.FC = () => {
 
       {showAdd && (
         <FormCard>
-          <Subtitle>🏆 Нова команда</Subtitle>
+          <Subtitle>Нова команда</Subtitle>
           <FormGroup>
             <Label>Назва команди</Label>
             <Input

@@ -43,13 +43,14 @@ const PlayerAvatar = styled.div`
   width: 36px;
   height: 36px;
   border-radius: ${({ theme }) => theme.borderRadius.full};
-  background: ${({ theme }) => theme.colors.gradients.primary};
+  background: ${({ theme }) => theme.colors.secondary};
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
   font-size: 14px;
-  color: white;
+  color: ${({ theme }) => theme.colors.text.primary};
+  font-style: italic;
   text-transform: uppercase;
   flex-shrink: 0;
 `;
@@ -151,7 +152,7 @@ export const PlayersPage: React.FC = () => {
 
       {showAdd && (
         <FormCard>
-          <Subtitle>👤 Новий гравець</Subtitle>
+          <Subtitle>Новий гравець</Subtitle>
           <FormGroup>
             <Label>Імʼя гравця</Label>
             <Input

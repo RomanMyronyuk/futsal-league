@@ -1,10 +1,12 @@
 import { createGlobalStyle, keyframes } from 'styled-components';
 
-// Subtle animations for page elements
+// Futsal League design system: dark gym wall, chalk-cream text, scoreboard type.
+// Colour has one meaning: the bib (team) you play in today.
+
 export const fadeInUp = keyframes`
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -24,8 +26,11 @@ export const shimmer = keyframes`
 
 export const pulse = keyframes`
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.6; }
+  50% { opacity: 0.5; }
 `;
+
+/** Height of the mobile bottom tab bar (without the safe-area inset). */
+export const BOTTOM_NAV_HEIGHT = 64;
 
 export const GlobalStyles = createGlobalStyle`
   * {
@@ -48,20 +53,16 @@ export const GlobalStyles = createGlobalStyle`
   }
 
   body {
-    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: ${({ theme }) => theme.typography.body};
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background: ${({ theme }) => theme.colors.background};
+    background:
+      radial-gradient(ellipse 80% 40% at 50% 0%, rgba(10, 228, 72, 0.12), transparent 70%) no-repeat,
+      ${({ theme }) => theme.colors.background};
     color: ${({ theme }) => theme.colors.text.primary};
     min-height: 100vh;
-    line-height: 1.5;
-    
-    /* Subtle field pattern background */
-    background-image: 
-      radial-gradient(ellipse at 50% 0%, rgba(34, 197, 94, 0.08) 0%, transparent 50%),
-      radial-gradient(ellipse at 80% 80%, rgba(34, 197, 94, 0.04) 0%, transparent 40%),
-      radial-gradient(ellipse at 20% 90%, rgba(16, 185, 129, 0.05) 0%, transparent 40%);
-    background-attachment: fixed;
+    line-height: 1.4;
   }
 
   button, input, select, textarea {
@@ -69,83 +70,107 @@ export const GlobalStyles = createGlobalStyle`
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-family: ${({ theme }) => theme.typography.heading};
+    font-weight: 600;
+    letter-spacing: -0.011em;
   }
 
-  /* Scrollbar styling */
+  a {
+    color: ${({ theme }) => theme.colors.text.primary};
+  }
+
+  :focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.text.primary};
+    outline-offset: 2px;
+  }
+
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
 
   ::-webkit-scrollbar-track {
-    background: ${({ theme }) => theme.colors.surface};
-    border-radius: 4px;
+    background: transparent;
   }
 
   ::-webkit-scrollbar-thumb {
     background: ${({ theme }) => theme.colors.border};
     border-radius: 4px;
-    
-    &:hover {
-      background: ${({ theme }) => theme.colors.text.disabled};
-    }
   }
 
-  /* Selection color */
   ::selection {
-    background: rgba(34, 197, 94, 0.3);
+    background: rgba(255, 252, 225, 0.25);
     color: inherit;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 `;
 
+const CREAM = '#fffce1';
+
 export const theme = {
   colors: {
-    // Primary green - futsal field accent
-    primary: '#22c55e',
-    primaryHover: '#16a34a',
-    primaryLight: 'rgba(34, 197, 94, 0.15)',
-    
-    // Secondary - warm accent
-    secondary: '#f59e0b',
-    secondaryHover: '#d97706',
-    
-    // Status colors
-    success: '#10b981',
-    warning: '#f59e0b',
-    error: '#ef4444',
-    info: '#3b82f6',
-    
-    // Dark theme backgrounds
-    background: '#0f1419',
-    backgroundSecondary: '#151c24',
-    surface: '#1c2632',
-    surfaceHover: '#243040',
-    surfaceElevated: '#263344',
-    
-    // Text colors
+    // Primary action = cream fill with dark text ("one cream button per screen")
+    primary: CREAM,
+    primaryHover: '#f0edcf',
+    primaryLight: 'rgba(255, 252, 225, 0.08)',
+    onPrimary: '#0e100f',
+
+    // Secondary buttons / active nav item
+    secondary: '#2a2b27',
+    secondaryHover: '#34352f',
+
+    // Semantics. Winner is bright, loser is muted; colour alone never carries meaning.
+    success: CREAM,
+    warning: '#ffc933',
+    error: '#ff8a7a',
+    info: '#c9c7b4',
+    online: '#abff84', // reserved for the online status only
+
+    // Surfaces
+    background: '#0e100f', // "Стіна"
+    backgroundSecondary: '#151816',
+    surface: '#191919', // "Панель"
+    surfaceHover: '#2a2b27',
+    surfaceElevated: '#2a2b27', // "Кнопка"
+
     text: {
-      primary: '#f8fafc',
-      secondary: '#94a3b8',
-      disabled: '#64748b',
-      accent: '#22c55e',
+      primary: CREAM, // "Крейда"
+      secondary: '#8a8a7c', // "Пил"
+      muted: '#c9c7b4',
+      disabled: '#5d5d53',
+      accent: CREAM,
     },
-    
-    // Border
-    border: '#2d3d4f',
-    borderLight: '#374151',
-    
-    // Gradients
+
+    border: '#42433d', // "Лінія"
+    borderLight: '#2a2b27',
+
+    // Team bibs (text on a bib fill is always #0e100f)
+    teams: {
+      green: '#0ae448',
+      blue: '#00bae2',
+      red: '#ff5a47',
+      yellow: '#ffc933',
+    },
+
     gradients: {
-      primary: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
-      card: 'linear-gradient(135deg, #1c2632 0%, #263344 100%)',
-      hero: 'linear-gradient(135deg, rgba(34, 197, 94, 0.2) 0%, rgba(16, 163, 74, 0.05) 100%)',
-      glow: 'radial-gradient(circle at center, rgba(34, 197, 94, 0.3) 0%, transparent 70%)',
+      primary: `linear-gradient(${CREAM}, ${CREAM})`,
+      card: 'linear-gradient(#191919, #191919)',
+      hero: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(10, 228, 72, 0.14), transparent 70%)',
+      glow: 'none',
     },
   },
-  
+
+  // 4 px grid
   spacing: {
     xs: '4px',
     sm: '8px',
@@ -153,35 +178,36 @@ export const theme = {
     lg: '24px',
     xl: '32px',
     xxl: '48px',
-    xxxl: '64px',
+    xxxl: '80px',
   },
-  
+
   borderRadius: {
-    sm: '6px',
-    md: '12px',
-    lg: '16px',
-    xl: '24px',
-    full: '9999px',
+    sm: '8px',
+    md: '12px', // buttons
+    lg: '20px', // cards
+    xl: '24px', // hero scoreboard
+    full: '9999px', // pills
   },
-  
+
+  // No shadows in the system: separation comes from surfaces and 1px lines
   shadows: {
-    sm: '0 2px 8px rgba(0, 0, 0, 0.25)',
-    md: '0 4px 16px rgba(0, 0, 0, 0.3)',
-    lg: '0 8px 32px rgba(0, 0, 0, 0.4)',
-    glow: '0 0 20px rgba(34, 197, 94, 0.3)',
-    glowStrong: '0 0 40px rgba(34, 197, 94, 0.4)',
+    sm: 'none',
+    md: 'none',
+    lg: 'none',
+    glow: 'none',
+    glowStrong: 'none',
   },
-  
+
   transitions: {
     fast: '0.15s ease',
     normal: '0.25s ease',
     slow: '0.4s ease',
-    bounce: '0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55)',
+    bounce: '0.25s ease',
   },
-  
+
   typography: {
-    heading: "'Outfit', sans-serif",
-    body: "'DM Sans', sans-serif",
+    heading: "'Inter Tight', 'Segoe UI', system-ui, sans-serif",
+    body: "'Inter Tight', 'Segoe UI', system-ui, sans-serif",
   },
 };
 
@@ -196,4 +222,3 @@ declare module 'styled-components' {
     typography: typeof theme.typography;
   }
 }
-

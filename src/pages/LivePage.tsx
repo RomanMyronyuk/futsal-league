@@ -116,8 +116,7 @@ const TeamName = styled.div<{ $color: string }>`
   padding: 10px 8px;
   border-radius: ${({ theme }) => theme.borderRadius.md};
   background: ${({ $color }) => $color};
-  color: white;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  color: #0e100f;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -171,13 +170,11 @@ const BigButton = styled.button<{ $color?: string }>`
   border: none;
   border-radius: ${({ theme }) => theme.borderRadius.lg};
   background: ${({ $color, theme }) => $color ?? theme.colors.primary};
-  color: white;
+  color: #0e100f;
   font-size: 20px;
   font-weight: 800;
   font-family: ${({ theme }) => theme.typography.heading};
   cursor: pointer;
-  box-shadow: ${({ theme }) => theme.shadows.md};
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   touch-action: manipulation;
 
   &:active {
@@ -375,14 +372,21 @@ export const LivePage: React.FC = () => {
 
   const team = (tid: string) => teams.find(t => t.id === tid);
   const teamName = (tid: string) => team(tid)?.name ?? '?';
-  const teamColor = (tid: string) => team(tid)?.color ?? '#64748b';
+  const teamColor = (tid: string) => team(tid)?.color ?? '#8a8a7c';
   const playerName = (pid: string) => players.find(p => p.id === pid)?.name ?? '?';
 
-  // Teams taking part today: those with players assigned (all teams if nobody is assigned)
+  // Teams taking part today: with players assigned OR that already played today
+  // (line-ups are often partial). All teams if that leaves fewer than two.
   const dayTeamIds = useMemo(() => {
     if (!gameDay) return [];
-    const withPlayers = teams.filter(t => gameDay.playerTeamAssignments.some(pa => pa.teamId === t.id)).map(t => t.id);
-    return withPlayers.length >= 2 ? withPlayers : teams.map(t => t.id);
+    const playing = teams
+      .filter(
+        t =>
+          gameDay.playerTeamAssignments.some(pa => pa.teamId === t.id) ||
+          gameDay.matches.some(m => m.team1Id === t.id || m.team2Id === t.id)
+      )
+      .map(t => t.id);
+    return playing.length >= 2 ? playing : teams.map(t => t.id);
   }, [gameDay, teams]);
 
   const suggestion = gameDay ? suggestNextMatch(gameDay, dayTeamIds, rotation, teamName) : null;
@@ -520,7 +524,7 @@ export const LivePage: React.FC = () => {
               onClick={start}
               disabled={busy || !team1Id || !team2Id || team1Id === team2Id}
             >
-              ▶️ Почати матч
+              Почати матч
             </BigButton>
           </Card>
         ) : (
@@ -668,7 +672,7 @@ export const LivePage: React.FC = () => {
           <SheetBody onClick={e => e.stopPropagation()} role="dialog" aria-label="Гол">
             {picker.step === 'scorer' ? (
               <>
-                <Subtitle style={{ marginBottom: 0 }}>⚽ Хто забив за «{teamName(picker.teamId)}»?</Subtitle>
+                <Subtitle style={{ marginBottom: 0 }}>Хто забив за «{teamName(picker.teamId)}»?</Subtitle>
                 <Chips>
                   {playersAtKickoff(live, picker.teamId).map(p => (
                     <Chip key={p.id} onClick={() => setPicker({ teamId: picker.teamId, step: 'assist', scorerId: p.id })}>

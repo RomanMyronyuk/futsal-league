@@ -1,468 +1,296 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import styled from 'styled-components';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
+import { Container, Button, SectionLabel, EmptyState } from '@/components/UI';
 import {
-  Container,
-  Title,
-  Subtitle,
-  Card,
-  Button,
-  ButtonGroup,
-  PageHeader,
-} from '@/components/UI';
-import styled, { keyframes } from 'styled-components';
-import { Match } from '@/types';
+  CounterChip,
+  daysWord,
+  fmtMatchTime,
+  GameDayCard,
+  HeroMatch,
+  MatchList,
+  MatchRow,
+  matchesWord,
+} from '@/components/Scoreboard';
+import { BibIcon, DuoIcon, PlusIcon } from '@/components/Icons';
+import { sortGameDaysChronologically } from '@/lib/stats';
 
-// Staggered animation for cards
-const slideIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-`;
+const PAGE = 12;
 
-// Game day card with hover effects
-const GameDayCard = styled(Card)<{ $index: number }>`
-  cursor: pointer;
-  transition: all ${({ theme }) => theme.transitions.normal};
-  animation: ${slideIn} 0.4s ease forwards;
-  animation-delay: ${({ $index }) => $index * 0.05}s;
-  opacity: 0;
-  
-  /* Hover glow effect */
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    opacity: 0;
-    transition: opacity ${({ theme }) => theme.transitions.normal};
-    background: ${({ theme }) => theme.colors.gradients.hero};
-    pointer-events: none;
-  }
-
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: ${({ theme }) => theme.shadows.lg};
-    border-color: ${({ theme }) => theme.colors.primary};
-    
-    &::after {
-      opacity: 1;
-    }
-  }
-
-  @media (max-width: 480px) {
-    &:hover {
-      transform: none;
-    }
-  }
-`;
-
-const GameDayHeader = styled.div`
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing.md};
-  margin-bottom: ${({ theme }) => theme.spacing.sm};
+const Hero = styled.section`
   position: relative;
-  z-index: 1;
-`;
-
-const GameDayTitle = styled.h3`
-  font-size: 18px;
-  font-weight: 700;
-  margin: 0;
-  color: ${({ theme }) => theme.colors.text.primary};
-  font-family: ${({ theme }) => theme.typography.heading};
-
-  @media (max-width: 480px) {
-    font-size: 16px;
-  }
-`;
-
-const GameDayDate = styled.div`
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.xs};
-  color: ${({ theme }) => theme.colors.text.secondary};
-  font-size: 14px;
-  margin-bottom: ${({ theme }) => theme.spacing.md};
-  position: relative;
-  z-index: 1;
-  
-  /* Calendar icon */
-  &::before {
-    content: '📅';
-    font-size: 14px;
-  }
-`;
-
-// Stats badges container
-const GameDayStats = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.md};
-  font-size: 14px;
-  flex-wrap: wrap;
-  position: relative;
-  z-index: 1;
-
-  @media (max-width: 480px) {
-    font-size: 13px;
-    gap: ${({ theme }) => theme.spacing.sm};
-  }
-`;
-
-// Individual stat item
-const StatItem = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: ${({ theme }) => theme.colors.text.secondary};
-  background: ${({ theme }) => theme.colors.backgroundSecondary};
-  padding: 6px 12px;
-  border-radius: ${({ theme }) => theme.borderRadius.full};
-  font-size: 13px;
-  
-  .stat-icon {
-    font-size: 14px;
-  }
-  
-  .stat-value {
-    font-weight: 600;
-    color: ${({ theme }) => theme.colors.text.primary};
-  }
-`;
-
-const CardActions = styled.div`
-  margin-top: ${({ theme }) => theme.spacing.lg};
-  padding-top: ${({ theme }) => theme.spacing.md};
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
-  position: relative;
-  z-index: 1;
-`;
-
-// Hero section for empty state
-const HeroSection = styled.div`
-  text-align: center;
-  padding: ${({ theme }) => theme.spacing.xxxl} ${({ theme }) => theme.spacing.lg};
-  
-  h2 {
-    font-size: 24px;
-    margin-bottom: ${({ theme }) => theme.spacing.md};
-    color: ${({ theme }) => theme.colors.text.primary};
-  }
-  
-  p {
-    color: ${({ theme }) => theme.colors.text.secondary};
-    margin-bottom: ${({ theme }) => theme.spacing.xl};
-    max-width: 400px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-`;
-
-const HeroIcon = styled.div`
-  font-size: 64px;
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
-  filter: drop-shadow(0 0 30px rgba(34, 197, 94, 0.4));
-`;
-
-// Recent matches section styles
-const RecentMatchesCard = styled(Card)`
-  margin-bottom: ${({ theme }) => theme.spacing.xl};
-`;
-
-const MatchItem = styled.div<{ $index: number }>`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: ${({ theme }) => theme.spacing.md};
-  background: ${({ theme }) => theme.colors.backgroundSecondary};
-  border-radius: ${({ theme }) => theme.borderRadius.md};
-  margin-bottom: ${({ theme }) => theme.spacing.sm};
-  cursor: pointer;
-  transition: all ${({ theme }) => theme.transitions.fast};
-  animation: ${slideIn} 0.3s ease forwards;
-  animation-delay: ${({ $index }) => $index * 0.05}s;
-  opacity: 0;
-  
-  &:last-child {
-    margin-bottom: 0;
-  }
-  
-  &:hover {
-    background: ${({ theme }) => theme.colors.surfaceHover};
-    transform: translateX(4px);
-  }
-
-  @media (max-width: 600px) {
-    flex-direction: column;
-    gap: ${({ theme }) => theme.spacing.sm};
-  }
-`;
-
-const MatchTeams = styled.div`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.md};
-  flex: 1;
-
-  @media (max-width: 600px) {
-    width: 100%;
-    justify-content: center;
-  }
-`;
-
-const TeamBadge = styled.span<{ $color: string }>`
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 14px;
-  background: ${({ $color }) => $color};
-  color: white;
-  border-radius: ${({ theme }) => theme.borderRadius.full};
-  font-weight: 600;
-  font-size: 13px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  white-space: nowrap;
-
-  @media (max-width: 480px) {
-    padding: 4px 10px;
-    font-size: 12px;
-  }
-`;
-
-const MatchScore = styled.div`
-  font-size: 20px;
-  font-weight: 800;
-  font-family: ${({ theme }) => theme.typography.heading};
-  color: ${({ theme }) => theme.colors.text.primary};
-  min-width: 60px;
-  text-align: center;
-
-  @media (max-width: 480px) {
-    font-size: 18px;
-  }
-`;
-
-const ScoreSeparator = styled.span`
-  color: ${({ theme }) => theme.colors.text.disabled};
-  margin: 0 2px;
-`;
-
-const MatchMeta = styled.div`
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
+  gap: 24px;
+  margin-bottom: 96px;
 
   @media (max-width: 600px) {
-    align-items: center;
-    width: 100%;
-    padding-top: ${({ theme }) => theme.spacing.sm};
-    border-top: 1px solid ${({ theme }) => theme.colors.border};
+    gap: 16px;
+    margin-bottom: 56px;
   }
 `;
 
-const MatchDate = styled.span`
-  font-size: 12px;
-  color: ${({ theme }) => theme.colors.text.secondary};
+const Watermark = styled.span`
+  position: absolute;
+  left: -12px;
+  top: -60px;
+  font-size: 300px;
+  font-weight: 600;
+  font-style: italic;
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  color: #151816;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+
+  @media (max-width: 900px) {
+    display: none;
+  }
 `;
 
-const MatchGameDay = styled.span`
-  font-size: 11px;
-  color: ${({ theme }) => theme.colors.text.disabled};
+const Display = styled.h1`
+  position: relative;
+  margin: 0;
+  font-size: clamp(56px, 11vw, 160px);
+  font-weight: 600;
+  font-style: italic;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
 `;
 
-const SectionTitle = styled.div`
+const Counters = styled.div`
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  > span {
+    background: ${({ theme }) => theme.colors.background};
+  }
+`;
+
+const Actions = styled.div`
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: ${({ theme }) => theme.spacing.md};
+  gap: 8px;
 `;
 
-// Extended match type with game day info
-interface MatchWithGameDay extends Match {
-  gameDayName: string;
-  gameDayDate: string;
-}
+const PrimaryPill = styled.button`
+  flex: 1;
+  max-width: 420px;
+  height: 52px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.onPrimary};
+  background: ${({ theme }) => theme.colors.primary};
+  border: none;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+
+  @media (max-width: 600px) {
+    max-width: none;
+  }
+`;
+
+const RoundLink = styled(Link)`
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid #2a2b27;
+  background: ${({ theme }) => theme.colors.surface};
+  color: ${({ theme }) => theme.colors.text.primary};
+  display: flex;
+  align-items: center;
+  justify-content: center;
+`;
+
+const Section = styled.section`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 96px;
+
+  @media (max-width: 600px) {
+    margin-bottom: 56px;
+  }
+`;
+
+const SectionHead = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+
+  p {
+    margin: 0;
+  }
+  a {
+    font-size: 14px;
+    font-weight: 600;
+    text-underline-offset: 4px;
+    padding: 12px 0;
+  }
+`;
+
+const Grid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 24px;
+
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+`;
 
 export const GameDaysList: React.FC = () => {
-  const { gameDays, teams, deleteGameDay } = useApp();
+  const { gameDays, teams } = useApp();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
+  const [shown, setShown] = useState(PAGE);
 
-  // Sort game days by date, newest first
-  const sortedGameDays = [...gameDays].sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  const team = (id: string) => teams.find(t => t.id === id);
+
+  const days = useMemo(() => sortGameDaysChronologically(gameDays).reverse(), [gameDays]);
+  const totalMatches = gameDays.reduce((s, d) => s + d.matches.length, 0);
+
+  // Latest matches across all days (newest first)
+  const recent = useMemo(
+    () =>
+      days
+        .flatMap(d => [...d.matches].sort((a, b) => b.timestamp - a.timestamp).map(m => ({ m, day: d })))
+        .slice(0, 6),
+    [days]
   );
+  const liveDay = days.find(d => d.liveMatch);
+  const [last, ...rest] = recent;
 
-  // Get all matches from all game days with game day info
-  const allMatches: MatchWithGameDay[] = gameDays.flatMap(gameDay =>
-    gameDay.matches.map(match => ({
-      ...match,
-      gameDayName: gameDay.name,
-      gameDayDate: gameDay.date,
-    }))
-  );
-
-  // Sort matches by timestamp (newest first) and take first 5
-  const recentMatches = allMatches
-    .sort((a, b) => b.timestamp - a.timestamp)
-    .slice(0, 5);
-
-  // Helper functions
-  const getTeamName = (teamId: string) =>
-    teams.find(t => t.id === teamId)?.name || '?';
-
-  const getTeamColor = (teamId: string) =>
-    teams.find(t => t.id === teamId)?.color || '#64748b';
-
-  const formatMatchDate = (timestamp: number) => {
-    return new Date(timestamp).toLocaleDateString('uk-UA', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  const handleGameDayClick = (id: string) => {
-    navigate(`/game-day/${id}`);
-  };
-
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    if (window.confirm('Ви впевнені, що хочете видалити цей ігровий день?')) {
-      await deleteGameDay(id);
-    }
-  };
+  // "Записати матч": today's game day if it exists, otherwise create one
+  const today = new Date().toISOString().slice(0, 10);
+  const todayDay = days.find(d => d.date === today);
+  const recordMatch = () =>
+    navigate(liveDay ? `/game-day/${liveDay.id}/live` : todayDay ? `/game-day/${todayDay.id}/live` : '/game-day/new');
 
   return (
     <Container>
-      <PageHeader>
-        <Title style={{ margin: 0 }}>Ігрові дні</Title>
-        {isAdmin && (
-          <Button onClick={() => navigate('/game-day/new')}>
-            + Створити
-          </Button>
-        )}
-      </PageHeader>
+      <Hero>
+        <Watermark aria-hidden="true">FUTSAL</Watermark>
+        <SectionLabel style={{ position: 'relative', margin: 0 }}>Ліга друзів</SectionLabel>
+        <Display>Ігрові дні</Display>
 
-      {/* Recent matches section */}
-      {recentMatches.length > 0 && (
-        <RecentMatchesCard>
-          <SectionTitle>
-            <Subtitle style={{ margin: 0 }}>🔥 Останні матчі</Subtitle>
-          </SectionTitle>
-          
-          {recentMatches.map((match, index) => (
-            <MatchItem 
-              key={match.id} 
-              $index={index}
-              onClick={() => navigate(`/game-day/${match.gameDayId}`)}
-            >
-              <MatchTeams>
-                <TeamBadge $color={getTeamColor(match.team1Id)}>
-                  {getTeamName(match.team1Id)}
-                </TeamBadge>
-                <MatchScore>
-                  {match.score1}
-                  <ScoreSeparator>:</ScoreSeparator>
-                  {match.score2}
-                </MatchScore>
-                <TeamBadge $color={getTeamColor(match.team2Id)}>
-                  {getTeamName(match.team2Id)}
-                </TeamBadge>
-              </MatchTeams>
-              <MatchMeta>
-                <MatchDate>{formatMatchDate(match.timestamp)}</MatchDate>
-                <MatchGameDay>{match.gameDayName}</MatchGameDay>
-              </MatchMeta>
-            </MatchItem>
-          ))}
-        </RecentMatchesCard>
+        {days.length > 0 && (
+          <Counters>
+            <CounterChip value={days.length} label={daysWord(days.length)} />
+            <CounterChip value={totalMatches} label={matchesWord(totalMatches)} />
+          </Counters>
+        )}
+
+        {liveDay?.liveMatch ? (
+          <div style={{ position: 'relative', paddingTop: 8 }}>
+            <HeroMatch
+              match={{ ...liveDay.liveMatch, id: 'live', gameDayId: liveDay.id, timestamp: liveDay.liveMatch.startedAt }}
+              team1={team(liveDay.liveMatch.team1Id)}
+              team2={team(liveDay.liveMatch.team2Id)}
+              to={`/game-day/${liveDay.id}/live`}
+              tag="Наживо"
+              caption="Матч триває · дивитись"
+            />
+          </div>
+        ) : (
+          last && (
+            <div style={{ position: 'relative', paddingTop: 8 }}>
+              <HeroMatch
+                match={last.m}
+                team1={team(last.m.team1Id)}
+                team2={team(last.m.team2Id)}
+                to={`/game-day/${last.day.id}`}
+              />
+            </div>
+          )
+        )}
+
+        <Actions>
+          {isAdmin && (
+            <PrimaryPill onClick={recordMatch}>
+              <PlusIcon size={20} />
+              {liveDay ? 'До матчу наживо' : 'Записати матч'}
+            </PrimaryPill>
+          )}
+          <RoundLink to="/teams" aria-label="Команди" title="Команди">
+            <BibIcon size={20} />
+          </RoundLink>
+          <RoundLink to="/duos" aria-label="Дуети" title="Дуети">
+            <DuoIcon size={20} />
+          </RoundLink>
+        </Actions>
+      </Hero>
+
+      {rest.length > 0 && (
+        <Section>
+          <SectionHead>
+            <SectionLabel>Останні матчі</SectionLabel>
+            {last && <Link to={`/game-day/${last.day.id}`}>Усі</Link>}
+          </SectionHead>
+          <MatchList>
+            {rest.map(({ m, day }) => (
+              <MatchRow
+                key={m.id}
+                match={m}
+                team1={team(m.team1Id)}
+                team2={team(m.team2Id)}
+                caption={fmtMatchTime(m.timestamp)}
+                onClick={() => navigate(`/game-day/${day.id}`)}
+              />
+            ))}
+          </MatchList>
+        </Section>
       )}
 
-      {/* Game days list */}
-      {sortedGameDays.length === 0 ? (
-        <Card $variant="glow">
-          <HeroSection>
-            <HeroIcon>⚽</HeroIcon>
-            <h2>Ласкаво просимо!</h2>
-            <p>
-              {isAdmin 
-                ? 'Ще немає ігрових днів. Створіть перший ігровий день, щоб почати відстежувати матчі та статистику.'
-                : 'Ще немає ігрових днів. Увійдіть, щоб створювати та редагувати дані.'}
-            </p>
-            {isAdmin && (
-              <Button onClick={() => navigate('/game-day/new')} $size="lg">
-                + Створити перший ігровий день
+      <Section>
+        <SectionHead>
+          <SectionLabel>Усі ігрові дні</SectionLabel>
+          {isAdmin && days.length > 0 && (
+            <Button $variant="secondary" onClick={() => navigate('/game-day/new')}>
+              Новий ігровий день
+            </Button>
+          )}
+        </SectionHead>
+
+        {days.length === 0 ? (
+          <EmptyState>
+            <p>Перший ігровий день</p>
+            <span>
+              {isAdmin
+                ? 'Створи день, поділи гравців на манішки і записуй рахунки прямо із залу.'
+                : 'Ігрових днів ще немає. Щойно адміністратор створить перший, він зʼявиться тут.'}
+            </span>
+            {isAdmin && <Button onClick={() => navigate('/game-day/new')}>Створити день</Button>}
+          </EmptyState>
+        ) : (
+          <>
+            <Grid>
+              {days.slice(0, shown).map(day => (
+                <GameDayCard key={day.id} day={day} teams={teams} />
+              ))}
+            </Grid>
+            {shown < days.length && (
+              <Button $variant="secondary" onClick={() => setShown(shown + PAGE)} style={{ alignSelf: 'center' }}>
+                Показати ще ({days.length - shown})
               </Button>
             )}
-          </HeroSection>
-        </Card>
-      ) : (
-        <>
-          <Subtitle style={{ marginTop: '8px' }}>📅 Всі ігрові дні</Subtitle>
-          {sortedGameDays.map((gameDay, index) => (
-            <GameDayCard 
-              key={gameDay.id} 
-              onClick={() => handleGameDayClick(gameDay.id)}
-              $index={index}
-            >
-              <GameDayHeader>
-                <GameDayTitle>{gameDay.name}</GameDayTitle>
-              </GameDayHeader>
-              
-              <GameDayDate>
-                {new Date(gameDay.date).toLocaleDateString('uk-UA', {
-                  weekday: 'long',
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric'
-                })}
-              </GameDayDate>
-              
-              <GameDayStats>
-                <StatItem>
-                  <span className="stat-icon">🏆</span>
-                  <span>Матчів:</span>
-                  <span className="stat-value">{gameDay.matches.length}</span>
-                </StatItem>
-                <StatItem>
-                  <span className="stat-icon">👥</span>
-                  <span>Гравців:</span>
-                  <span className="stat-value">{gameDay.playerTeamAssignments.length}</span>
-                </StatItem>
-              </GameDayStats>
-              
-            {isAdmin && (
-              <CardActions>
-                <ButtonGroup>
-                  <Button
-                    $variant="secondary"
-                    onClick={e => {
-                      e.stopPropagation();
-                      navigate(`/game-day/${gameDay.id}/edit`);
-                    }}
-                  >
-                    ✎ Редагувати
-                  </Button>
-                  <Button $variant="danger" onClick={e => handleDelete(e, gameDay.id)}>
-                    ✕ Видалити
-                  </Button>
-                </ButtonGroup>
-              </CardActions>
-            )}
-            </GameDayCard>
-          ))}
-        </>
-      )}
+          </>
+        )}
+      </Section>
     </Container>
   );
 };

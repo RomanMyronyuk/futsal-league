@@ -45,8 +45,8 @@ const Tab = styled.button<{ $active: boolean }>`
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  background: ${({ $active, theme }) => ($active ? theme.colors.primary : 'transparent')};
-  color: ${({ $active, theme }) => ($active ? 'white' : theme.colors.text.secondary)};
+  background: ${({ $active, theme }) => ($active ? theme.colors.secondary : 'transparent')};
+  color: ${({ $active, theme }) => ($active ? theme.colors.text.primary : theme.colors.text.secondary)};
 `;
 
 const Hint = styled.p`
@@ -139,7 +139,7 @@ const UsersTab: React.FC = () => {
 
   return (
     <Card>
-      <Subtitle>👥 Користувачі ({users.length})</Subtitle>
+      <Subtitle>Користувачі ({users.length})</Subtitle>
       <Hint>
         Гравці реєструються самі через «Увійти → Реєстрація». Прив'яжіть акаунт до гравця, щоб у нього з'явився
         «Мій профіль». Права адміністратора дозволяють змінювати всі дані; свої права забрати не можна.
@@ -310,9 +310,9 @@ const SeasonsTab: React.FC = () => {
             <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
           </FormGroup>
         </MobileStack>
-        {startDate && endDate && startDate > endDate && <Hint style={{ color: '#ef4444' }}>Кінець раніше за початок</Hint>}
+        {startDate && endDate && startDate > endDate && <Hint style={{ color: '#ff8a7a' }}>Кінець раніше за початок</Hint>}
         {overlaps.length > 0 && (
-          <Hint style={{ color: '#f59e0b' }}>⚠️ Перетинається з: {overlaps.map(s => s.name).join(', ')}</Hint>
+          <Hint style={{ color: '#ffc933' }}>⚠️ Перетинається з: {overlaps.map(s => s.name).join(', ')}</Hint>
         )}
         {valid && (
           <Hint>
@@ -332,7 +332,7 @@ const SeasonsTab: React.FC = () => {
       </Card>
 
       <Card>
-        <Subtitle>📅 Сезони ({seasons.length})</Subtitle>
+        <Subtitle>Сезони ({seasons.length})</Subtitle>
         {seasons.length === 0 ? (
           <EmptyState>
             <p>Сезонів ще немає</p>
@@ -398,7 +398,7 @@ const LineupsTab: React.FC = () => {
 
   return (
     <Card>
-      <Subtitle>📋 Неповні склади</Subtitle>
+      <Subtitle>Неповні склади</Subtitle>
       <Hint>
         Рейтинг і статистика дуетів рахуються лише для записаних гравців. Зараз у {badMatches} з {totalMatches} матчів
         ({totalMatches ? Math.round((badMatches / totalMatches) * 100) : 0}%) невідомий склад однієї з команд. Доповніть
@@ -472,7 +472,7 @@ export const AdminPage: React.FC = () => {
   return (
     <Container>
       <PageHeader>
-        <Title style={{ margin: 0 }}>⚙️ Адміністрування</Title>
+        <Title style={{ margin: 0 }}>Адміністрування</Title>
       </PageHeader>
       <Tabs>
         <Tab $active={tab === 'users'} onClick={() => setTab('users')}>

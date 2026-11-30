@@ -3,7 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { AuthProvider } from '@/context/AuthContext';
-import { GlobalStyles, theme } from '@/styles/theme';
+import { BOTTOM_NAV_HEIGHT, GlobalStyles, theme } from '@/styles/theme';
+import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { Navigation } from '@/components/Navigation';
 import { GameDaysList } from '@/pages/GameDaysList';
 import { CreateGameDay } from '@/pages/CreateGameDay';
@@ -18,42 +19,62 @@ import { RecordsPage } from '@/pages/RecordsPage';
 import { LivePage } from '@/pages/LivePage';
 import styled, { keyframes } from 'styled-components';
 
-// Loading animation
-const spin = keyframes`
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-`;
-
-const pulse = keyframes`
+const breathe = keyframes`
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.7; transform: scale(0.98); }
+  50% { opacity: 0.55; transform: scale(0.96); }
 `;
 
-// Full-screen loading component
+// Full-screen loading: the league crest instead of a spinner
 const LoadingScreen = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 20px;
   height: 100vh;
-  background: ${({ theme }) => theme.colors.background};
   color: ${({ theme }) => theme.colors.text.secondary};
-`;
-
-const LoadingSpinner = styled.div`
-  width: 48px;
-  height: 48px;
-  border: 3px solid ${({ theme }) => theme.colors.border};
-  border-top-color: ${({ theme }) => theme.colors.primary};
-  border-radius: 50%;
-  animation: ${spin} 0.8s linear infinite;
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
-`;
-
-const LoadingText = styled.div`
   font-size: 16px;
-  font-weight: 500;
-  animation: ${pulse} 1.5s ease-in-out infinite;
+
+  img {
+    width: 96px;
+    height: 96px;
+    animation: ${breathe} 1.6s ease-in-out infinite;
+  }
+`;
+
+const Footer = styled.footer`
+  margin-top: 48px;
+  background: ${({ theme }) => theme.colors.surface};
+  border-top: 1px solid ${({ theme }) => theme.colors.border};
+
+  div {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 48px 32px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 24px;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  span:last-child {
+    font-size: 16px;
+    font-weight: 400;
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+
+  @media (max-width: 767px) {
+    display: none;
+  }
+`;
+
+// Leaves room for the fixed bottom tab bar on phones
+const Main = styled.main`
+  @media (max-width: 767px) {
+    padding-bottom: calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px));
+  }
 `;
 
 // Main application content
@@ -64,8 +85,8 @@ const AppContent: React.FC = () => {
   if (isLoading) {
     return (
       <LoadingScreen>
-        <LoadingSpinner />
-        <LoadingText>Завантаження...</LoadingText>
+        <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
+        Завантаження...
       </LoadingScreen>
     );
   }
@@ -73,6 +94,7 @@ const AppContent: React.FC = () => {
   return (
     <BrowserRouter basename="/futsal-league">
       <Navigation />
+      <Main>
       <Routes>
         <Route path="/" element={<GameDaysList />} />
         <Route path="/game-day/new" element={<CreateGameDay />} />
@@ -88,6 +110,14 @@ const AppContent: React.FC = () => {
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/records" element={<RecordsPage />} />
       </Routes>
+      </Main>
+      <Footer>
+        <div>
+          <span>Futsal League</span>
+          <span>{'{ Ліга друзів }'}</span>
+        </div>
+      </Footer>
+      <UpdatePrompt />
     </BrowserRouter>
   );
 };

@@ -1,457 +1,473 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import styled, { keyframes } from 'styled-components';
+import styled, { css } from 'styled-components';
 import { useAuth } from '@/context/AuthContext';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
+import { BOTTOM_NAV_HEIGHT } from '@/styles/theme';
+import {
+  BibIcon,
+  CalendarIcon,
+  CloseIcon,
+  DownloadIcon,
+  DuoIcon,
+  LogoutIcon,
+  MoreIcon,
+  PlayersIcon,
+  SettingsIcon,
+  StatsIcon,
+  TrophyIcon,
+  UserIcon,
+} from '@/components/Icons';
 
-// Main navigation container with glass morphism effect
-const Nav = styled.nav`
-  background: rgba(28, 38, 50, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+const MOBILE = '(max-width: 767px)';
+const DESKTOP = '(min-width: 768px)';
+
+// --- header -------------------------------------------------------------------
+
+const Header = styled.header`
   position: sticky;
   top: 0;
   z-index: 100;
-  transition: all ${({ theme }) => theme.transitions.normal};
-  /* installed iPhone app draws under the status bar / notch: keep the menu below it */
+  background: rgba(14, 16, 15, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  /* installed iPhone app draws under the status bar / notch */
   padding-top: env(safe-area-inset-top, 0px);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 `;
 
-const NavContainer = styled.div`
-  max-width: 1200px;
+const Bar = styled.div`
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 0 ${({ theme }) => theme.spacing.lg};
+  padding: 16px 32px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 24px;
 
-  @media (max-width: 480px) {
-    padding: 0 ${({ theme }) => theme.spacing.md};
+  @media ${MOBILE} {
+    padding: 12px 20px;
+    gap: 12px;
   }
 `;
 
-// Logo with football icon and gradient text
 const Logo = styled(Link)`
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
+  gap: 10px;
   font-size: 20px;
-  font-weight: 800;
-  font-family: ${({ theme }) => theme.typography.heading};
-  text-decoration: none;
-  padding: ${({ theme }) => theme.spacing.md} 0;
-  white-space: nowrap;
-  letter-spacing: -0.02em;
-  transition: all ${({ theme }) => theme.transitions.fast};
-  
-  /* Gradient text effect */
-  background: linear-gradient(135deg, #22c55e 0%, #10b981 50%, #059669 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  
-  &:hover {
-    transform: scale(1.02);
-  }
-
-  @media (max-width: 480px) {
-    font-size: 18px;
-  }
-`;
-
-// Football icon animation
-const LogoIcon = styled.span`
-  font-size: 24px;
-  filter: drop-shadow(0 0 8px rgba(34, 197, 94, 0.5));
-  transition: transform ${({ theme }) => theme.transitions.fast};
-  
-  ${Logo}:hover & {
-    transform: rotate(20deg);
-  }
-
-  @media (max-width: 480px) {
-    font-size: 20px;
-  }
-`;
-
-// Navigation links container with mobile support
-const NavLinks = styled.div<{ $isOpen: boolean }>`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.xs};
-  align-items: center;
-
-  @media (max-width: 768px) {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    flex-direction: column;
-    background: rgba(28, 38, 50, 0.98);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-    padding: ${({ $isOpen }) => ($isOpen ? '8px 0' : '0')};
-    max-height: ${({ $isOpen }) => ($isOpen ? '500px' : '0')};
-    overflow: hidden;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    gap: 0;
-  }
-`;
-
-// Individual navigation link with active state
-const NavLink = styled(Link)<{ $active?: boolean }>`
-  position: relative;
-  padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.md};
-  text-decoration: none;
   font-weight: 600;
-  font-size: 14px;
-  font-family: ${({ theme }) => theme.typography.heading};
-  letter-spacing: 0.01em;
-  border-radius: ${({ theme }) => theme.borderRadius.md};
-  transition: all ${({ theme }) => theme.transitions.fast};
-  
-  color: ${({ theme, $active }) =>
-    $active ? theme.colors.primary : theme.colors.text.secondary};
-  background: ${({ theme, $active }) =>
-    $active ? theme.colors.primaryLight : 'transparent'};
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.primary};
-    background: ${({ theme }) => theme.colors.primaryLight};
-  }
-  
-  /* Active indicator dot */
-  ${({ $active, theme }) => $active && `
-    &::before {
-      content: '';
-      position: absolute;
-      bottom: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 4px;
-      height: 4px;
-      background: ${theme.colors.primary};
-      border-radius: 50%;
-    }
-  `}
-
-  @media (max-width: 768px) {
-    border-radius: 0;
-    padding: 14px ${({ theme }) => theme.spacing.lg};
-    width: 100%;
-    
-    &::before {
-      display: none;
-    }
-    
-    /* Mobile active indicator - left bar */
-    border-left: 3px solid ${({ theme, $active }) =>
-      $active ? theme.colors.primary : 'transparent'};
-    background: ${({ theme, $active }) =>
-      $active ? theme.colors.primaryLight : 'transparent'};
-  }
-`;
-
-// Mobile menu button with animated icon
-const MenuButton = styled.button<{ $isOpen: boolean }>`
-  display: none;
-  background: none;
-  border: none;
-  width: 40px;
-  height: 40px;
-  cursor: pointer;
-  position: relative;
-  border-radius: ${({ theme }) => theme.borderRadius.md};
-  transition: background ${({ theme }) => theme.transitions.fast};
-  
-  &:hover {
-    background: ${({ theme }) => theme.colors.surfaceHover};
-  }
-  
-  /* Hamburger icon lines */
-  span {
-    display: block;
-    width: 20px;
-    height: 2px;
-    background: ${({ theme }) => theme.colors.text.primary};
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    transition: all ${({ theme }) => theme.transitions.fast};
-    border-radius: 1px;
-    
-    &:nth-child(1) {
-      top: ${({ $isOpen }) => ($isOpen ? '19px' : '12px')};
-      transform: translateX(-50%) ${({ $isOpen }) => ($isOpen ? 'rotate(45deg)' : 'rotate(0)')};
-    }
-    
-    &:nth-child(2) {
-      top: 19px;
-      opacity: ${({ $isOpen }) => ($isOpen ? 0 : 1)};
-      transform: translateX(-50%);
-    }
-    
-    &:nth-child(3) {
-      top: ${({ $isOpen }) => ($isOpen ? '19px' : '26px')};
-      transform: translateX(-50%) ${({ $isOpen }) => ($isOpen ? 'rotate(-45deg)' : 'rotate(0)')};
-    }
-  }
-
-  @media (max-width: 768px) {
-    display: block;
-  }
-`;
-
-// User section styles
-const UserSection = styled.div`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.md};
-  margin-left: ${({ theme }) => theme.spacing.md};
-  padding-left: ${({ theme }) => theme.spacing.md};
-  border-left: 1px solid ${({ theme }) => theme.colors.border};
-
-  @media (max-width: 768px) {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: none;
-    padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.lg};
-    border-top: 1px solid ${({ theme }) => theme.colors.border};
-    width: 100%;
-    justify-content: center;
-    flex-direction: column;
-    gap: ${({ theme }) => theme.spacing.sm};
-  }
-`;
-
-const UserInfo = styled.div`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-`;
-
-const UserAvatar = styled.div`
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: ${({ theme }) => theme.colors.gradients.primary};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 14px;
-  color: white;
+  font-style: italic;
   text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  color: ${({ theme }) => theme.colors.text.primary};
+  white-space: nowrap;
+
+  img {
+    width: 32px;
+    height: 32px;
+  }
+
+  @media ${MOBILE} {
+    font-size: 17px;
+  }
 `;
 
-const UserName = styled.span`
-  font-size: 13px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.text.primary};
+const DesktopLinks = styled.nav`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
 
-  @media (max-width: 480px) {
+  @media ${MOBILE} {
     display: none;
   }
 `;
 
-const AuthButton = styled.button<{ $variant?: 'login' | 'logout' }>`
-  padding: 8px 16px;
-  border: none;
+const TopLink = styled(Link)<{ $active: boolean }>`
+  font-size: 16px;
+  padding: 10px 14px;
   border-radius: ${({ theme }) => theme.borderRadius.md};
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all ${({ theme }) => theme.transitions.fast};
-  font-family: ${({ theme }) => theme.typography.heading};
-  
-  ${({ $variant, theme }) => $variant === 'login' ? `
-    background: ${theme.colors.gradients.primary};
-    color: white;
-    box-shadow: 0 2px 8px rgba(34, 197, 94, 0.3);
-    
-    &:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.4);
-    }
-  ` : `
-    background: ${theme.colors.surfaceElevated};
-    color: ${theme.colors.text.secondary};
-    border: 1px solid ${theme.colors.border};
-    
-    &:hover {
-      background: ${theme.colors.surfaceHover};
-      color: ${theme.colors.text.primary};
-    }
-  `}
+  text-decoration: none;
+  color: ${({ $active, theme }) => ($active ? theme.colors.text.primary : theme.colors.text.secondary)};
+  background: ${({ $active, theme }) => ($active ? theme.colors.secondary : 'transparent')};
+
+  &:hover {
+    color: ${({ theme }) => theme.colors.text.primary};
+  }
 `;
 
-const GuestBadge = styled.span`
+const Right = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  @media ${MOBILE} {
+    margin-left: auto;
+  }
+`;
+
+const OfflineDot = styled.span`
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  background: ${({ theme }) => theme.colors.backgroundSecondary};
-  border-radius: ${({ theme }) => theme.borderRadius.full};
-  font-size: 12px;
+  gap: 8px;
+  font-size: 14px;
   color: ${({ theme }) => theme.colors.text.secondary};
-  
+
   &::before {
-    content: '👁';
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: ${({ theme }) => theme.colors.text.secondary};
   }
 `;
 
-// Login modal styles
-const fadeIn = keyframes`
-  from { opacity: 0; }
-  to { opacity: 1; }
+const PrimaryLink = styled.button`
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  color: ${({ theme }) => theme.colors.onPrimary};
+  padding: 14px 20px;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  border: none;
+  background: ${({ theme }) => theme.colors.primary};
+  cursor: pointer;
+
+  @media ${MOBILE} {
+    font-size: 14px;
+    padding: 13px 16px;
+  }
 `;
 
-const slideUp = keyframes`
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-`;
-
-const ModalOverlay = styled.div`
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
-  display: flex;
+const Avatar = styled.span`
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: ${({ theme }) => theme.colors.secondary};
+  color: ${({ theme }) => theme.colors.text.primary};
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
-  animation: ${fadeIn} 0.2s ease;
-  padding: ${({ theme }) => theme.spacing.md};
-`;
-
-const LoginModal = styled.div`
-  background: ${({ theme }) => theme.colors.surface};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.borderRadius.lg};
-  padding: ${({ theme }) => theme.spacing.xl};
-  width: 100%;
-  max-width: 360px;
-  animation: ${slideUp} 0.3s ease;
-`;
-
-const LoginTitle = styled.h2`
-  font-size: 20px;
-  font-weight: 700;
-  font-family: ${({ theme }) => theme.typography.heading};
-  color: ${({ theme }) => theme.colors.text.primary};
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
-  text-align: center;
-  
-  span {
-    display: block;
-    font-size: 32px;
-    margin-bottom: ${({ theme }) => theme.spacing.sm};
-  }
-`;
-
-const LoginForm = styled.form`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.md};
-`;
-
-const FormGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing.xs};
-`;
-
-const Label = styled.label`
-  font-size: 13px;
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.text.secondary};
+  font-style: italic;
+  text-transform: uppercase;
+  flex-shrink: 0;
 `;
 
-const Input = styled.input`
-  padding: 12px 14px;
-  background: ${({ theme }) => theme.colors.backgroundSecondary};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.borderRadius.md};
+const UserChip = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
   color: ${({ theme }) => theme.colors.text.primary};
+  font-size: 16px;
+  max-width: 220px;
+
+  span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media ${MOBILE} {
+    span:last-child {
+      display: none;
+    }
+  }
+`;
+
+const TextButton = styled.button`
+  background: none;
+  border: none;
+  padding: 12px 4px;
+  font-family: inherit;
+  font-size: 16px;
+  color: ${({ theme }) => theme.colors.text.secondary};
+  cursor: pointer;
+
+  &:hover {
+    color: ${({ theme }) => theme.colors.text.primary};
+  }
+
+  @media ${MOBILE} {
+    display: none;
+  }
+`;
+
+const WaitingBadge = styled.span`
   font-size: 14px;
-  transition: all ${({ theme }) => theme.transitions.fast};
-  
-  &:focus {
-    outline: none;
-    border-color: ${({ theme }) => theme.colors.primary};
-    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.primaryLight};
-  }
-  
-  &::placeholder {
-    color: ${({ theme }) => theme.colors.text.disabled};
+  color: ${({ theme }) => theme.colors.text.secondary};
+  padding: 6px 12px;
+  border: 1px dashed ${({ theme }) => theme.colors.border};
+  border-radius: ${({ theme }) => theme.borderRadius.sm};
+  white-space: nowrap;
+
+  @media ${MOBILE} {
+    display: none;
   }
 `;
 
-const ErrorMessage = styled.div`
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #ef4444;
-  padding: 10px 14px;
-  border-radius: ${({ theme }) => theme.borderRadius.md};
-  font-size: 13px;
-  text-align: center;
+// --- bottom tab bar (phones) -----------------------------------------------------
+
+const TabBar = styled.nav`
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  background: ${({ theme }) => theme.colors.surface};
+  border-top: 1px solid ${({ theme }) => theme.colors.border};
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 4px env(safe-area-inset-bottom, 0px);
+
+  @media ${DESKTOP} {
+    display: none;
+  }
 `;
 
-const InfoMessage = styled.div`
-  background: rgba(34, 197, 94, 0.1);
-  border: 1px solid rgba(34, 197, 94, 0.3);
-  color: #22c55e;
-  padding: 10px 14px;
-  border-radius: ${({ theme }) => theme.borderRadius.md};
-  font-size: 13px;
-  text-align: center;
+const tabStyle = css<{ $active: boolean }>`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 48px;
+  font-family: inherit;
+  font-size: 11px;
+  text-decoration: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: ${({ $active, theme }) => ($active ? theme.colors.text.primary : theme.colors.text.secondary)};
 `;
 
-const ModeTabs = styled.div`
+const Tab = styled(Link)<{ $active: boolean }>`
+  ${tabStyle}
+`;
+
+const TabButton = styled.button<{ $active: boolean }>`
+  ${tabStyle}
+`;
+
+// --- sheets -----------------------------------------------------------------------
+
+const Overlay = styled.div<{ $center?: boolean }>`
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: ${({ $center }) => ($center ? 'center' : 'flex-end')};
+  justify-content: center;
+  padding: ${({ $center }) => ($center ? '20px' : '0')};
+
+  @media ${DESKTOP} {
+    align-items: center;
+    padding: 20px;
+  }
+`;
+
+const Sheet = styled.div`
+  width: 100%;
+  max-width: 440px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: ${({ theme }) => theme.colors.surface};
+  border-radius: ${({ theme }) => theme.borderRadius.lg};
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+
+  @media ${MOBILE} {
+    border-radius: ${({ theme }) => theme.borderRadius.lg} ${({ theme }) => theme.borderRadius.lg} 0 0;
+  }
+`;
+
+const SheetHead = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+
+  h2 {
+    font-size: 33px;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+`;
+
+const CloseButton = styled.button`
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: none;
+  background: ${({ theme }) => theme.colors.secondary};
+  color: ${({ theme }) => theme.colors.text.primary};
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+`;
+
+const MenuItem = styled(Link)`
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 0 4px;
+  font-size: 19px;
+  color: ${({ theme }) => theme.colors.text.primary};
+  text-decoration: none;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+`;
+
+const MenuAction = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 19px;
+  color: ${({ theme }) => theme.colors.text.primary};
+  background: none;
+  border: none;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  cursor: pointer;
+  text-align: left;
+`;
+
+// --- login form -----------------------------------------------------------------
+
+const Tabs = styled.div`
   display: flex;
   gap: 4px;
-  background: ${({ theme }) => theme.colors.backgroundSecondary};
+  background: ${({ theme }) => theme.colors.background};
   padding: 4px;
   border-radius: ${({ theme }) => theme.borderRadius.md};
-  margin-bottom: ${({ theme }) => theme.spacing.md};
+  margin-bottom: 16px;
 `;
 
 const ModeTab = styled.button<{ $active: boolean }>`
   flex: 1;
-  padding: 8px;
+  min-height: 44px;
   border: none;
   border-radius: ${({ theme }) => theme.borderRadius.sm};
+  font-family: inherit;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  background: ${({ $active, theme }) => ($active ? theme.colors.primary : 'transparent')};
-  color: ${({ $active, theme }) => ($active ? 'white' : theme.colors.text.secondary)};
+  background: ${({ $active, theme }) => ($active ? theme.colors.secondary : 'transparent')};
+  color: ${({ $active, theme }) => ($active ? theme.colors.text.primary : theme.colors.text.secondary)};
 `;
 
-const TextLink = styled.button`
-  background: none;
-  border: none;
-  padding: 0;
-  color: ${({ theme }) => theme.colors.text.secondary};
-  font-size: 13px;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  align-self: flex-end;
+const Form = styled.form`
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+`;
 
-  &:hover {
-    color: ${({ theme }) => theme.colors.primary};
+const Field = styled.label`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: ${({ theme }) => theme.colors.text.secondary};
+
+  input {
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: ${({ theme }) => theme.borderRadius.md};
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    background: ${({ theme }) => theme.colors.background};
+    color: ${({ theme }) => theme.colors.text.primary};
+    font-family: inherit;
+    font-size: 16px;
+
+    &::placeholder {
+      color: ${({ theme }) => theme.colors.text.secondary};
+    }
+    &:focus {
+      outline: none;
+      border-color: ${({ theme }) => theme.colors.text.primary};
+    }
   }
 `;
 
-const OrDivider = styled.div`
+const Message = styled.div<{ $kind: 'error' | 'info' }>`
+  padding: 12px 14px;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  font-size: 14px;
+  line-height: 1.4;
+  background: ${({ theme }) => theme.colors.background};
+  border: 1px solid ${({ $kind, theme }) => ($kind === 'error' ? theme.colors.error : theme.colors.border)};
+  color: ${({ $kind, theme }) => ($kind === 'error' ? theme.colors.error : theme.colors.text.primary)};
+`;
+
+const Submit = styled.button`
+  min-height: 52px;
+  border: none;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  background: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.onPrimary};
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    background: ${({ theme }) => theme.colors.background};
+    color: ${({ theme }) => theme.colors.text.secondary};
+    cursor: not-allowed;
+  }
+`;
+
+const Secondary = styled.button`
+  min-height: 52px;
+  border: none;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  background: ${({ theme }) => theme.colors.secondary};
+  color: ${({ theme }) => theme.colors.text.primary};
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  color: ${({ theme }) => theme.colors.text.disabled};
-  font-size: 12px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+  }
+`;
+
+const Link2 = styled.button`
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font-family: inherit;
+  font-size: 14px;
+  color: ${({ theme }) => theme.colors.text.primary};
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+`;
+
+const Or = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: ${({ theme }) => theme.colors.text.secondary};
 
   &::before,
   &::after {
@@ -459,85 +475,6 @@ const OrDivider = styled.div`
     flex: 1;
     height: 1px;
     background: ${({ theme }) => theme.colors.border};
-  }
-`;
-
-const GoogleButton = styled.button`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  padding: 12px;
-  border-radius: ${({ theme }) => theme.borderRadius.md};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text.primary};
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    background: ${({ theme }) => theme.colors.surfaceHover};
-  }
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-`;
-
-const ProfileLink = styled(Link)`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-  color: inherit;
-  text-decoration: none;
-`;
-
-const ButtonGroup = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
-  margin-top: ${({ theme }) => theme.spacing.sm};
-`;
-
-const SubmitButton = styled.button`
-  flex: 1;
-  padding: 12px 16px;
-  background: ${({ theme }) => theme.colors.gradients.primary};
-  color: white;
-  border: none;
-  border-radius: ${({ theme }) => theme.borderRadius.md};
-  font-size: 14px;
-  font-weight: 600;
-  font-family: ${({ theme }) => theme.typography.heading};
-  cursor: pointer;
-  transition: all ${({ theme }) => theme.transitions.fast};
-  
-  &:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(34, 197, 94, 0.4);
-  }
-  
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    transform: none;
-  }
-`;
-
-const CancelButton = styled.button`
-  padding: 12px 16px;
-  background: ${({ theme }) => theme.colors.surfaceElevated};
-  color: ${({ theme }) => theme.colors.text.secondary};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.borderRadius.md};
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all ${({ theme }) => theme.transitions.fast};
-  
-  &:hover {
-    background: ${({ theme }) => theme.colors.surfaceHover};
-    color: ${({ theme }) => theme.colors.text.primary};
   }
 `;
 
@@ -552,9 +489,26 @@ const GoogleIcon = () => (
   </svg>
 );
 
+/** Network status (the system wants offline to be visible; online needs no badge). */
+const useOnline = () => {
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+  return online;
+};
+
 export const Navigation: React.FC = () => {
   const location = useLocation();
-  const [isOpen, setIsOpen] = useState(false);
+  const online = useOnline();
+  const install = useInstallPrompt();
+  const [showMore, setShowMore] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
@@ -577,18 +531,23 @@ export const Navigation: React.FC = () => {
     clearError,
   } = useAuth();
 
-  const install = useInstallPrompt();
-  const closeMenu = () => setIsOpen(false);
+  // Close sheets on navigation
+  useEffect(() => setShowMore(false), [location.pathname]);
 
-  const navItems = [
+  const isActive = (path: string) =>
+    path === '/' ? location.pathname === '/' || location.pathname.startsWith('/game-day') : location.pathname.startsWith(path);
+
+  const topLinks = [
     { path: '/', label: 'Ігрові дні' },
     { path: '/players', label: 'Гравці' },
     { path: '/teams', label: 'Команди' },
     { path: '/stats', label: 'Статистика' },
     { path: '/duos', label: 'Дуети' },
     { path: '/records', label: 'Рекорди' },
-    ...(isAdmin ? [{ path: '/admin', label: '⚙️ Адмін' }] : []),
+    ...(isAdmin ? [{ path: '/admin', label: 'Адмін' }] : []),
   ];
+
+  const moreActive = ['/teams', '/duos', '/admin'].some(p => location.pathname.startsWith(p));
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
@@ -596,8 +555,8 @@ export const Navigation: React.FC = () => {
     clearError();
   };
 
-  const handleOpenLogin = () => {
-    closeMenu();
+  const openLogin = () => {
+    setShowMore(false);
     setShowLogin(true);
     setMode('login');
     setEmail('');
@@ -606,7 +565,7 @@ export const Navigation: React.FC = () => {
     clearError();
   };
 
-  const handleCloseLogin = () => {
+  const closeLogin = () => {
     setShowLogin(false);
     setPassword('');
     clearError();
@@ -620,22 +579,23 @@ export const Navigation: React.FC = () => {
     else if (mode === 'register') ok = await signUp(email, password, displayName.trim());
     else await resetPassword(email);
     setIsSubmitting(false);
-    if (ok) handleCloseLogin();
+    if (ok) closeLogin();
   };
 
   const handleGoogle = async () => {
     setIsSubmitting(true);
     const ok = await signInWithGoogle();
     setIsSubmitting(false);
-    if (ok) handleCloseLogin();
+    if (ok) closeLogin();
   };
 
   const handleLogout = async () => {
-    closeMenu();
+    setShowMore(false);
     await signOut();
   };
 
-  const displayLabel = profile?.displayName || user?.email?.split('@')[0] || 'User';
+  const displayLabel = profile?.displayName || user?.email?.split('@')[0] || 'Гравець';
+  const profilePath = profile?.playerId ? `/players/${profile.playerId}` : undefined;
 
   const canSubmit =
     !!email &&
@@ -645,109 +605,141 @@ export const Navigation: React.FC = () => {
 
   return (
     <>
-      <Nav>
-        <NavContainer>
-          <Logo to="/" onClick={closeMenu}>
-            <LogoIcon>⚽</LogoIcon>
+      <Header>
+        <Bar>
+          <Logo to="/" aria-label="Futsal League — на головну">
+            <img src={`${import.meta.env.BASE_URL}favicon-64.png`} alt="" />
             Futsal League
           </Logo>
 
-          <MenuButton onClick={() => setIsOpen(!isOpen)} $isOpen={isOpen} aria-label="Toggle menu">
-            <span />
-            <span />
-            <span />
-          </MenuButton>
-
-          <NavLinks $isOpen={isOpen}>
-            {navItems.map(item => (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                $active={location.pathname === item.path}
-                onClick={closeMenu}
-              >
-                {item.label}
-              </NavLink>
+          <DesktopLinks aria-label="Основна навігація">
+            {topLinks.map(l => (
+              <TopLink key={l.path} to={l.path} $active={isActive(l.path)} aria-current={isActive(l.path) ? 'page' : undefined}>
+                {l.label}
+              </TopLink>
             ))}
+          </DesktopLinks>
 
-            {/* Auth section */}
-            <UserSection>
-              {install && (
-                <AuthButton
-                  $variant="logout"
-                  onClick={() => {
-                    closeMenu();
-                    install();
-                  }}
-                  title="Встановити як застосунок"
-                >
-                  📲 Встановити
-                </AuthButton>
-              )}
-              {isAuthenticated && user ? (
-                <>
-                  {profile?.playerId ? (
-                    <ProfileLink to={`/players/${profile.playerId}`} onClick={closeMenu} title="Мій профіль гравця">
-                      <UserInfo>
-                        <UserAvatar>{displayLabel[0].toUpperCase()}</UserAvatar>
-                        <UserName>{displayLabel}</UserName>
-                      </UserInfo>
-                    </ProfileLink>
-                  ) : (
-                    <UserInfo title={user.email ?? ''}>
-                      <UserAvatar>{displayLabel[0].toUpperCase()}</UserAvatar>
-                      <UserName>{displayLabel}</UserName>
-                    </UserInfo>
-                  )}
-                  {!isAdmin && !profile?.playerId && (
-                    <GuestBadge title="Попросіть адміністратора пов'язати акаунт з вашим гравцем">
-                      Очікує прив'язки
-                    </GuestBadge>
-                  )}
-                  <AuthButton $variant="logout" onClick={handleLogout}>
-                    Вийти
-                  </AuthButton>
-                </>
-              ) : (
-                <>
-                  <GuestBadge>Гість</GuestBadge>
-                  <AuthButton $variant="login" onClick={handleOpenLogin}>
-                    🔐 Увійти
-                  </AuthButton>
-                </>
-              )}
-            </UserSection>
-          </NavLinks>
-        </NavContainer>
-      </Nav>
+          <Right>
+            {!online && <OfflineDot role="status">Офлайн</OfflineDot>}
+            {isAuthenticated && user ? (
+              <>
+                {!isAdmin && !profile?.playerId && (
+                  <WaitingBadge title="Попросіть адміністратора пов'язати акаунт з вашим гравцем">Очікує прив'язки</WaitingBadge>
+                )}
+                <UserChip to={profilePath ?? '#'} onClick={e => !profilePath && e.preventDefault()} title={user.email ?? ''}>
+                  <Avatar>{displayLabel[0]}</Avatar>
+                  <span>{displayLabel}</span>
+                </UserChip>
+                <TextButton onClick={handleLogout}>Вийти</TextButton>
+              </>
+            ) : (
+              <PrimaryLink onClick={openLogin}>Увійти</PrimaryLink>
+            )}
+          </Right>
+        </Bar>
+      </Header>
+
+      <TabBar aria-label="Основна навігація">
+        <Tab to="/" $active={isActive('/')} aria-current={isActive('/') ? 'page' : undefined}>
+          <CalendarIcon />
+          Ігрові дні
+        </Tab>
+        <Tab to="/players" $active={isActive('/players')} aria-current={isActive('/players') ? 'page' : undefined}>
+          <PlayersIcon />
+          Гравці
+        </Tab>
+        <Tab to="/stats" $active={isActive('/stats')} aria-current={isActive('/stats') ? 'page' : undefined}>
+          <StatsIcon />
+          Статистика
+        </Tab>
+        <Tab to="/records" $active={isActive('/records')} aria-current={isActive('/records') ? 'page' : undefined}>
+          <TrophyIcon />
+          Рекорди
+        </Tab>
+        <TabButton $active={moreActive || showMore} onClick={() => setShowMore(true)} aria-haspopup="dialog">
+          <MoreIcon />
+          Ще
+        </TabButton>
+      </TabBar>
+
+      {showMore && (
+        <Overlay onClick={() => setShowMore(false)}>
+          <Sheet onClick={e => e.stopPropagation()} role="dialog" aria-label="Ще">
+            <SheetHead>
+              <h2>Ще</h2>
+              <CloseButton onClick={() => setShowMore(false)} aria-label="Закрити">
+                <CloseIcon />
+              </CloseButton>
+            </SheetHead>
+            <MenuItem to="/teams">
+              <BibIcon /> Команди
+            </MenuItem>
+            <MenuItem to="/duos">
+              <DuoIcon /> Дуети
+            </MenuItem>
+            {isAdmin && (
+              <MenuItem to="/admin">
+                <SettingsIcon /> Адміністрування
+              </MenuItem>
+            )}
+            {profilePath && (
+              <MenuItem to={profilePath}>
+                <UserIcon /> Мій профіль
+              </MenuItem>
+            )}
+            {install && (
+              <MenuAction
+                onClick={() => {
+                  setShowMore(false);
+                  install();
+                }}
+              >
+                <DownloadIcon /> Встановити застосунок
+              </MenuAction>
+            )}
+            {isAuthenticated ? (
+              <MenuAction onClick={handleLogout}>
+                <LogoutIcon /> Вийти ({displayLabel})
+              </MenuAction>
+            ) : (
+              <MenuAction onClick={openLogin}>
+                <UserIcon /> Увійти або зареєструватися
+              </MenuAction>
+            )}
+          </Sheet>
+        </Overlay>
+      )}
 
       {showLogin && (
-        <ModalOverlay onClick={handleCloseLogin}>
-          <LoginModal onClick={e => e.stopPropagation()} role="dialog" aria-label="Вхід">
-            <LoginTitle>
-              <span>⚽</span>
-              {mode === 'register' ? 'Реєстрація' : mode === 'reset' ? 'Відновлення пароля' : 'Вхід'}
-            </LoginTitle>
+        <Overlay $center onClick={closeLogin}>
+          <Sheet onClick={e => e.stopPropagation()} role="dialog" aria-label="Вхід">
+            <SheetHead>
+              <h2>{mode === 'register' ? 'Реєстрація' : mode === 'reset' ? 'Пароль' : 'Вхід'}</h2>
+              <CloseButton type="button" onClick={closeLogin} aria-label="Закрити">
+                <CloseIcon />
+              </CloseButton>
+            </SheetHead>
 
             {mode !== 'reset' && (
-              <ModeTabs>
+              <Tabs>
                 <ModeTab type="button" $active={mode === 'login'} onClick={() => switchMode('login')}>
                   Вхід
                 </ModeTab>
                 <ModeTab type="button" $active={mode === 'register'} onClick={() => switchMode('register')}>
                   Реєстрація
                 </ModeTab>
-              </ModeTabs>
+              </Tabs>
             )}
 
-            <LoginForm onSubmit={handleSubmit}>
-              {error && <ErrorMessage>{error}</ErrorMessage>}
-              {info && <InfoMessage>{info}</InfoMessage>}
+            <Form onSubmit={handleSubmit}>
+              {error && <Message $kind="error">{error}</Message>}
+              {info && <Message $kind="info">{info}</Message>}
 
               {mode === 'register' && (
-                <FormGroup>
-                  <Label>Ім'я</Label>
-                  <Input
+                <Field>
+                  Імʼя
+                  <input
                     type="text"
                     value={displayName}
                     onChange={e => setDisplayName(e.target.value)}
@@ -756,12 +748,12 @@ export const Navigation: React.FC = () => {
                     autoComplete="name"
                     autoFocus
                   />
-                </FormGroup>
+                </Field>
               )}
 
-              <FormGroup>
-                <Label>Email</Label>
-                <Input
+              <Field>
+                Email
+                <input
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -769,54 +761,53 @@ export const Navigation: React.FC = () => {
                   autoFocus={mode !== 'register'}
                   autoComplete="email"
                 />
-              </FormGroup>
+              </Field>
 
               {mode !== 'reset' && (
-                <FormGroup>
-                  <Label>Пароль</Label>
-                  <Input
+                <Field>
+                  Пароль
+                  <input
                     type="password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     placeholder={mode === 'register' ? 'Мінімум 6 символів' : 'Введіть пароль'}
                     autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                   />
-                </FormGroup>
+                </Field>
               )}
 
               {mode === 'login' && (
-                <TextLink type="button" onClick={() => switchMode('reset')}>
+                <Link2 type="button" onClick={() => switchMode('reset')}>
                   Забули пароль?
-                </TextLink>
+                </Link2>
               )}
 
-              <ButtonGroup>
-                <CancelButton type="button" onClick={mode === 'reset' ? () => switchMode('login') : handleCloseLogin}>
-                  {mode === 'reset' ? '← Назад' : 'Скасувати'}
-                </CancelButton>
-                <SubmitButton type="submit" disabled={!canSubmit}>
-                  {isSubmitting
-                    ? 'Зачекайте...'
-                    : mode === 'register'
-                      ? 'Створити акаунт'
-                      : mode === 'reset'
-                        ? 'Надіслати лист'
-                        : 'Увійти'}
-                </SubmitButton>
-              </ButtonGroup>
+              <Submit type="submit" disabled={!canSubmit}>
+                {isSubmitting
+                  ? 'Зачекайте…'
+                  : mode === 'register'
+                    ? 'Створити акаунт'
+                    : mode === 'reset'
+                      ? 'Надіслати лист'
+                      : 'Увійти'}
+              </Submit>
 
-              {mode !== 'reset' && (
+              {mode === 'reset' ? (
+                <Secondary type="button" onClick={() => switchMode('login')}>
+                  Назад до входу
+                </Secondary>
+              ) : (
                 <>
-                  <OrDivider>або</OrDivider>
-                  <GoogleButton type="button" onClick={handleGoogle} disabled={isSubmitting}>
+                  <Or>або</Or>
+                  <Secondary type="button" onClick={handleGoogle} disabled={isSubmitting}>
                     <GoogleIcon />
                     Продовжити з Google
-                  </GoogleButton>
+                  </Secondary>
                 </>
               )}
-            </LoginForm>
-          </LoginModal>
-        </ModalOverlay>
+            </Form>
+          </Sheet>
+        </Overlay>
       )}
     </>
   );

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** Validated against the dark surface (#1c2632) with the dataviz palette validator. */
+/** Validated against the dark surface (#191919) with the dataviz palette validator. */
 export const CHART_COLORS = {
-  line: '#22c55e',
-  goals: '#16a34a',
-  assists: '#3b82f6',
-  grid: '#2d3d4f',
-  axisText: '#94a3b8',
-  surface: '#1c2632',
+  line: '#fffce1',
+  goals: '#fffce1',
+  assists: '#c9c7b4',
+  grid: '#42433d',
+  axisText: '#8a8a7c',
+  surface: '#191919',
 };
 
 /** Tracks the rendered width of a container so SVG charts stay crisp at any size. */

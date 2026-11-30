@@ -61,7 +61,7 @@ export const RatingChart: React.FC<{ points: RatingPoint[] }> = ({ points }) => 
 
         {/* End-point marker + direct label */}
         <circle cx={x(data.length - 1)} cy={y(last.rating)} r={5} fill={C.line} stroke={C.surface} strokeWidth={2} />
-        <text x={x(data.length - 1) + 10} y={y(last.rating)} dy="0.32em" fontSize={12} fontWeight={700} fill="#f8fafc">
+        <text x={x(data.length - 1) + 10} y={y(last.rating)} dy="0.32em" fontSize={12} fontWeight={700} fill="#fffce1">
           {last.rating}
         </text>
 

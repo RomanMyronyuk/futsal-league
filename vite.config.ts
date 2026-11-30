@@ -25,15 +25,16 @@ export default defineConfig({
     react(),
     copy404Plugin(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // prompt: the app shows "Доступна нова версія · Оновити" instead of updating silently
+      registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png', 'favicon-32.png', 'favicon-64.png', 'logo.png'],
       manifest: {
         name: 'Futsal League',
         short_name: 'Futsal',
         description: 'Турнірна таблиця, статистика та рейтинг футзальної ліги',
         lang: 'uk',
-        theme_color: '#0f1419',
-        background_color: '#0f1419',
+        theme_color: '#0e100f',
+        background_color: '#0e100f',
         display: 'standalone',
         start_url: '/futsal-league/',
         scope: '/futsal-league/',

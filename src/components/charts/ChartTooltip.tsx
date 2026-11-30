@@ -19,7 +19,6 @@ export const ChartTooltip = styled.div<{ $x: number; $y: number; $flip: boolean 
   background: ${({ theme }) => theme.colors.surfaceElevated};
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: ${({ theme }) => theme.borderRadius.sm};
-  box-shadow: ${({ theme }) => theme.shadows.md};
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.5;

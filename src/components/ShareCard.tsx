@@ -16,12 +16,11 @@ const Root = styled.div`
   display: flex;
   flex-direction: column;
   gap: 36px;
-  font-family: 'DM Sans', -apple-system, sans-serif;
-  color: #f8fafc;
+  font-family: 'Inter Tight', -apple-system, sans-serif;
+  color: #fffce1;
   background:
-    radial-gradient(ellipse at 50% -10%, rgba(34, 197, 94, 0.35) 0%, transparent 55%),
-    radial-gradient(ellipse at 100% 100%, rgba(16, 185, 129, 0.15) 0%, transparent 45%),
-    #0f1419;
+    radial-gradient(ellipse at 50% -10%, rgba(10, 228, 72, 0.22) 0%, transparent 55%),
+    #0e100f;
 `;
 
 const Header = styled.div`
@@ -30,13 +29,14 @@ const Header = styled.div`
   align-items: flex-end;
 
   .brand {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Inter Tight', sans-serif;
     font-size: 30px;
     font-weight: 800;
-    color: #22c55e;
+    color: #fffce1;
   }
   .title {
-    font-family: 'Outfit', sans-serif;
+    font-style: italic;
+    font-family: 'Inter Tight', sans-serif;
     font-size: 60px;
     font-weight: 800;
     line-height: 1.05;
@@ -44,26 +44,26 @@ const Header = styled.div`
   }
   .date {
     font-size: 26px;
-    color: #94a3b8;
+    color: #8a8a7c;
     margin-top: 6px;
   }
   .matches {
     text-align: right;
     font-size: 24px;
-    color: #94a3b8;
+    color: #8a8a7c;
     b {
       display: block;
-      font-family: 'Outfit', sans-serif;
+      font-family: 'Inter Tight', sans-serif;
       font-size: 56px;
-      color: #f8fafc;
+      color: #fffce1;
       line-height: 1;
     }
   }
 `;
 
 const Panel = styled.div`
-  background: rgba(28, 38, 50, 0.85);
-  border: 1px solid #2d3d4f;
+  background: #191919;
+  border: 1px solid #42433d;
   border-radius: 28px;
   padding: 28px 32px;
 `;
@@ -73,7 +73,7 @@ const PanelTitle = styled.div`
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #94a3b8;
+  color: #8a8a7c;
   margin-bottom: 16px;
 `;
 
@@ -84,7 +84,7 @@ const StandingRow = styled.div<{ $first: boolean }>`
   padding: 12px 0;
   font-size: 30px;
   font-weight: ${({ $first }) => ($first ? 800 : 600)};
-  border-top: 1px solid #2d3d4f;
+  border-top: 1px solid #42433d;
 
   &:first-of-type {
     border-top: none;
@@ -92,12 +92,12 @@ const StandingRow = styled.div<{ $first: boolean }>`
 
   .num {
     text-align: center;
-    color: #94a3b8;
+    color: #8a8a7c;
     font-size: 26px;
   }
   .pts {
     text-align: right;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Inter Tight', sans-serif;
     font-size: 38px;
   }
 `;
@@ -136,7 +136,7 @@ const Line = styled.div`
   }
 
   b {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Inter Tight', sans-serif;
   }
 `;
 
@@ -144,8 +144,8 @@ const Mvp = styled(Panel)`
   display: flex;
   align-items: center;
   gap: 28px;
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.25) 0%, rgba(28, 38, 50, 0.9) 70%);
-  border-color: rgba(34, 197, 94, 0.5);
+  background: #191919;
+  border-color: #42433d;
 
   .medal {
     font-size: 84px;
@@ -155,16 +155,16 @@ const Mvp = styled(Panel)`
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #22c55e;
+    color: #fffce1;
   }
   .name {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Inter Tight', sans-serif;
     font-size: 52px;
     font-weight: 800;
   }
   .meta {
     font-size: 26px;
-    color: #94a3b8;
+    color: #8a8a7c;
   }
 `;
 
@@ -181,13 +181,13 @@ const Chip = styled.span`
   padding: 10px 18px;
   border-radius: 999px;
   background: #151c24;
-  border: 1px solid #2d3d4f;
+  border: 1px solid #42433d;
 `;
 
 const Footer = styled.div`
   margin-top: auto;
   font-size: 20px;
-  color: #64748b;
+  color: #8a8a7c;
   text-align: center;
 `;
 
@@ -226,7 +226,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
 
         <Panel>
           <PanelTitle>🏆 Таблиця дня</PanelTitle>
-          <StandingRow $first={false} style={{ fontSize: 20, color: '#64748b', padding: '0 0 8px' }}>
+          <StandingRow $first={false} style={{ fontSize: 20, color: '#8a8a7c', padding: '0 0 8px' }}>
             <span />
             <span />
             <span className="num" style={{ fontSize: 20 }}>І</span>
@@ -264,7 +264,7 @@ export const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(
         <Columns style={assistants.length === 0 ? { gridTemplateColumns: '1fr' } : undefined}>
           <Panel>
             <PanelTitle>⚽ Бомбардири</PanelTitle>
-            {scorers.length === 0 && <Line style={{ color: '#64748b' }}>—</Line>}
+            {scorers.length === 0 && <Line style={{ color: '#8a8a7c' }}>—</Line>}
             {scorers.map(s => (
               <Line key={s.playerId}>
                 <span>{name(s.playerId)}</span>

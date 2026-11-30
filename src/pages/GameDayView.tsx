@@ -15,7 +15,7 @@ import {
   EmptyState,
   ButtonGroup,
   MobileStack,
-  PageHeader,
+  SectionLabel,
 } from '@/components/UI';
 import styled, { keyframes } from 'styled-components';
 import { Goal, Match, Player } from '@/types';
@@ -23,6 +23,7 @@ import { computeDayPlayerStats, getPlayerTeamAtTime, suggestMvp } from '@/lib/st
 import { ACHIEVEMENTS } from '@/lib/achievements';
 import { analyzeLineups, isLineupComplete } from '@/lib/lineups';
 import { ShareCard } from '@/components/ShareCard';
+import { fmtDayTitle, fmtDaySub, MatchList, MatchRow } from '@/components/Scoreboard';
 import { shareNodeAsImage } from '@/lib/share';
 import { newId } from '@/lib/id';
 
@@ -30,111 +31,6 @@ import { newId } from '@/lib/id';
 const fadeIn = keyframes`
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
-`;
-
-const scoreReveal = keyframes`
-  0% { transform: scale(0.8); opacity: 0; }
-  50% { transform: scale(1.1); }
-  100% { transform: scale(1); opacity: 1; }
-`;
-
-// Team badge with color and shadow
-const TeamBadge = styled.div<{ $color: string }>`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  background: ${({ $color }) => $color};
-  color: white;
-  border-radius: ${({ theme }) => theme.borderRadius.full};
-  font-weight: 700;
-  font-size: 14px;
-  white-space: nowrap;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  box-shadow: 0 2px 8px ${({ $color }) => `${$color}50`};
-  font-family: ${({ theme }) => theme.typography.heading};
-
-  @media (max-width: 480px) {
-    padding: 6px 12px;
-    font-size: 13px;
-  }
-`;
-
-// Large score display
-const ScoreDisplay = styled.div`
-  font-size: 32px;
-  font-weight: 800;
-  text-align: center;
-  min-width: 80px;
-  color: ${({ theme }) => theme.colors.text.primary};
-  font-family: ${({ theme }) => theme.typography.heading};
-  letter-spacing: -0.02em;
-  animation: ${scoreReveal} 0.5s ease;
-
-  @media (max-width: 480px) {
-    font-size: 24px;
-    min-width: 60px;
-  }
-`;
-
-const ScoreSeparator = styled.span`
-  color: ${({ theme }) => theme.colors.text.disabled};
-  margin: 0 4px;
-`;
-
-// Match card with subtle styling
-const MatchCard = styled(Card)<{ $index?: number }>`
-  background: ${({ theme }) => theme.colors.backgroundSecondary};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  animation: ${fadeIn} 0.3s ease forwards;
-  animation-delay: ${({ $index }) => ($index || 0) * 0.05}s;
-  opacity: 0;
-`;
-
-const MatchNumber = styled.div`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 700;
-  color: ${({ theme }) => theme.colors.text.secondary};
-  margin-bottom: ${({ theme }) => theme.spacing.md};
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  
-  &::before {
-    content: '';
-    width: 4px;
-    height: 4px;
-    background: ${({ theme }) => theme.colors.primary};
-    border-radius: 50%;
-  }
-`;
-
-const MatchContent = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.lg};
-
-  @media (max-width: 600px) {
-    flex-direction: column;
-    gap: ${({ theme }) => theme.spacing.md};
-  }
-`;
-
-const MatchTeams = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.md};
-  align-items: center;
-  flex: 1;
-  justify-content: center;
-
-  @media (max-width: 480px) {
-    gap: ${({ theme }) => theme.spacing.sm};
-    flex-wrap: wrap;
-    justify-content: center;
-  }
 `;
 
 // Goals list under match
@@ -225,8 +121,8 @@ const LiveBanner = styled(Link)`
   padding: 14px 18px;
   margin-bottom: ${({ theme }) => theme.spacing.lg};
   border-radius: ${({ theme }) => theme.borderRadius.lg};
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(255, 138, 122, 0.45);
+  background: rgba(255, 138, 122, 0.1);
   color: ${({ theme }) => theme.colors.text.primary};
   text-decoration: none;
   font-size: 15px;
@@ -235,6 +131,36 @@ const LiveBanner = styled(Link)`
     font-family: ${({ theme }) => theme.typography.heading};
     font-size: 18px;
   }
+`;
+
+const DayHeader = styled.section`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 40px;
+`;
+
+const DaySub = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 16px;
+  color: ${({ theme }) => theme.colors.text.secondary};
+  margin-bottom: 12px;
+
+  .tag {
+    font-size: 14px;
+    padding: 6px 12px;
+    border: 1px dashed ${({ theme }) => theme.colors.border};
+    border-radius: 8px;
+  }
+`;
+
+const MatchActions = styled.div`
+  display: flex;
+  justify-content: center;
+  gap: 8px;
 `;
 
 const LineupAlert = styled.div`
@@ -246,8 +172,8 @@ const LineupAlert = styled.div`
   padding: 14px 18px;
   margin-bottom: ${({ theme }) => theme.spacing.lg};
   border-radius: ${({ theme }) => theme.borderRadius.lg};
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(255, 201, 51, 0.4);
+  background: rgba(255, 201, 51, 0.08);
   font-size: 14px;
 
   > div {
@@ -313,7 +239,6 @@ const ScoreInput = styled.input`
   &:focus {
     outline: none;
     border-color: ${({ theme }) => theme.colors.primary};
-    box-shadow: 0 0 0 3px ${({ theme }) => theme.colors.primaryLight};
   }
 `;
 
@@ -333,11 +258,16 @@ const ValidationError = styled.div`
 
 const HeaderActions = styled.div`
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 
   @media (max-width: 600px) {
-    width: 100%;
-    flex-direction: column;
+    > button:first-child {
+      flex-basis: 100%;
+    }
+    > button:not(:first-child) {
+      flex: 1 1 calc(50% - 4px);
+    }
   }
 `;
 
@@ -374,19 +304,6 @@ const GoalRowActions = styled.div`
   @media (max-width: 480px) {
     width: 100%;
     justify-content: space-between;
-  }
-`;
-
-// Date display
-const DateBadge = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: ${({ theme }) => theme.colors.text.secondary};
-  font-size: 14px;
-  
-  &::before {
-    content: '📅';
   }
 `;
 
@@ -489,7 +406,6 @@ const TeamDot = styled.span<{ $color: string }>`
   margin-right: 6px;
   vertical-align: 0;
   background: ${({ $color }) => $color};
-  box-shadow: 0 0 0 2px ${({ $color }) => `${$color}40`};
 `;
 
 interface GoalInput {
@@ -513,6 +429,7 @@ export const GameDayView: React.FC = () => {
     getTeamDayStats,
     transferPlayer,
     updateGameDay,
+    deleteGameDay,
     achievementEvents,
   } = useApp();
 
@@ -593,7 +510,7 @@ export const GameDayView: React.FC = () => {
     teams.find(t => t.id === teamId)?.name || '?';
 
   const getTeamColor = (teamId: string) =>
-    teams.find(t => t.id === teamId)?.color || '#64748b';
+    teams.find(t => t.id === teamId)?.color || '#8a8a7c';
 
   const getPlayerName = (playerId: string) =>
     players.find(p => p.id === playerId)?.name || '?';
@@ -795,37 +712,47 @@ export const GameDayView: React.FC = () => {
 
   return (
     <Container>
-      <PageHeader>
-        <div>
-          <Title style={{ marginBottom: '8px' }}>{gameDay.name}</Title>
-          <DateBadge>
-            {new Date(gameDay.date).toLocaleDateString('uk-UA', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric'
-            })}
-          </DateBadge>
-        </div>
+      <DayHeader>
+        <SectionLabel style={{ margin: 0 }}>Ігровий день</SectionLabel>
+        <Title style={{ margin: 0 }}>{fmtDayTitle(gameDay.date)}</Title>
+        <DaySub>
+          {fmtDaySub(gameDay.date)}
+          {gameDay.name && gameDay.name !== fmtDayTitle(gameDay.date) && <span className="tag">{gameDay.name}</span>}
+        </DaySub>
         <HeaderActions>
+          {isAdmin && (
+            <Button onClick={() => navigate(`/game-day/${gameDay.id}/live`)}>
+              {gameDay.liveMatch ? 'До матчу наживо' : 'Записати матч'}
+            </Button>
+          )}
           {gameDay.matches.length > 0 && (
             <Button $variant="secondary" onClick={handleShare} disabled={isSharing}>
-              {isSharing ? '⏳ Готуємо...' : '📤 Поділитися'}
+              {isSharing ? 'Готуємо картинку…' : 'Поділитися'}
             </Button>
-          )}
-          {isAdmin && !gameDay.liveMatch && (
-            <Button onClick={() => navigate(`/game-day/${gameDay.id}/live`)}>🔴 Live-режим</Button>
           )}
           {isAdmin && (
-            <Button $variant="secondary" onClick={() => setShowTransfer(true)}>
-              🔄 Трансфер
-            </Button>
+            <>
+              <Button $variant="secondary" onClick={() => setShowTransfer(true)}>
+                Трансфер
+              </Button>
+              <Button $variant="secondary" onClick={() => navigate(`/game-day/${gameDay.id}/edit`)}>
+                Склад і назва
+              </Button>
+              <Button
+                $variant="danger"
+                onClick={async () => {
+                  if (window.confirm(`Видалити ігровий день «${gameDay.name}» з усіма матчами? Це не можна скасувати.`)) {
+                    await deleteGameDay(gameDay.id);
+                    navigate('/');
+                  }
+                }}
+              >
+                Видалити день
+              </Button>
+            </>
           )}
-          <Button $variant="ghost" onClick={() => navigate('/')}>
-            ← Назад
-          </Button>
         </HeaderActions>
-      </PageHeader>
+      </DayHeader>
 
       {/* Match in progress */}
       {gameDay.liveMatch && (
@@ -917,7 +844,7 @@ export const GameDayView: React.FC = () => {
       {/* MVP of the day */}
       {gameDay.matches.length > 0 && (
         <Card>
-          <Subtitle>🏅 MVP дня</Subtitle>
+          <Subtitle>MVP дня</Subtitle>
           <MvpRow>
             <div style={{ flex: 1, minWidth: '200px' }}>
               {gameDay.mvpPlayerId ? (
@@ -952,8 +879,8 @@ export const GameDayView: React.FC = () => {
                   ))}
                 </Select>
                 {!gameDay.mvpPlayerId && suggestedMvpId && (
-                  <Button $size="sm" onClick={() => handleMvpChange(suggestedMvpId)}>
-                    ✓ Обрати кандидата
+                  <Button $variant="secondary" $size="sm" onClick={() => handleMvpChange(suggestedMvpId)}>
+                    Обрати кандидата
                   </Button>
                 )}
               </ButtonGroup>
@@ -965,7 +892,7 @@ export const GameDayView: React.FC = () => {
       {/* Achievements of the day */}
       {dayAchievements.length > 0 && (
         <Card>
-          <Subtitle>🎖️ Досягнення дня</Subtitle>
+          <Subtitle>Досягнення дня</Subtitle>
           <AchievementChips>
             {dayAchievements.map((e, i) => {
               const def = ACHIEVEMENTS[e.achievementId];
@@ -982,9 +909,9 @@ export const GameDayView: React.FC = () => {
       {/* Matches Section */}
       <Card>
         <MobileStack style={{ marginBottom: '20px' }}>
-          <Subtitle style={{ margin: 0, flex: 1 }}>⚽ Матчі</Subtitle>
+          <Subtitle style={{ margin: 0, flex: 1 }}>Матчі</Subtitle>
           {isAdmin && !showAddMatch && (
-            <Button onClick={() => setShowAddMatch(true)}>+ Додати матч</Button>
+            <Button $variant="secondary" onClick={() => setShowAddMatch(true)}>+ Додати матч вручну</Button>
           )}
         </MobileStack>
 
@@ -1153,32 +1080,41 @@ export const GameDayView: React.FC = () => {
             <p>Додайте перший матч, щоб почати</p>
           </EmptyState>
         ) : (
-          gameDay.matches.map((match, index) => (
-            <MatchCard key={match.id} $index={index}>
-              <MatchNumber>Матч #{index + 1}</MatchNumber>
-              <MatchContent>
-                <MatchTeams>
-                  <TeamBadge $color={getTeamColor(match.team1Id)}>
-                    {getTeamName(match.team1Id)}
-                  </TeamBadge>
-                  <ScoreDisplay>
-                    {match.score1}
-                    <ScoreSeparator>:</ScoreSeparator>
-                    {match.score2}
-                  </ScoreDisplay>
-                  <TeamBadge $color={getTeamColor(match.team2Id)}>
-                    {getTeamName(match.team2Id)}
-                  </TeamBadge>
-                </MatchTeams>
+          <MatchList>
+            {gameDay.matches.map((match, index) => (
+              <MatchRow
+                key={match.id}
+                match={match}
+                team1={teams.find(t => t.id === match.team1Id)}
+                team2={teams.find(t => t.id === match.team2Id)}
+                caption={`Матч ${index + 1} · ${new Date(match.timestamp).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })}`}
+              >
+                {match.goals.length > 0 && (
+                  <GoalsList>
+                    {groupGoals(match.goals).map((goalInfo, idx, arr) => (
+                      <GoalItem key={idx}>
+                        {getPlayerName(goalInfo.playerId)}
+                        {goalInfo.count > 1 && ` ×${goalInfo.count}`}
+                        {goalInfo.assistPlayerId && (
+                          <GoalAssist> (пас: {getPlayerName(goalInfo.assistPlayerId)})</GoalAssist>
+                        )}
+                        {goalInfo.minutes.length > 0 && (
+                          <GoalAssist> {goalInfo.minutes.map(m => `${m}'`).join(', ')}</GoalAssist>
+                        )}
+                        {idx < arr.length - 1 && ', '}
+                      </GoalItem>
+                    ))}
+                  </GoalsList>
+                )}
                 {isAdmin && (
-                  <ButtonGroup>
+                  <MatchActions>
                     <Button
                       $variant="secondary"
                       $size="sm"
                       onClick={() => handleEditMatch(match)}
                       disabled={editingMatchId === match.id}
                     >
-                      ✎ Редагувати
+                      Редагувати
                     </Button>
                     <Button
                       $variant="danger"
@@ -1189,32 +1125,13 @@ export const GameDayView: React.FC = () => {
                         }
                       }}
                     >
-                      ✕
+                      Видалити
                     </Button>
-                  </ButtonGroup>
+                  </MatchActions>
                 )}
-              </MatchContent>
-
-              {match.goals.length > 0 && (
-                <GoalsList>
-                  <strong>Голи: </strong>
-                  {groupGoals(match.goals).map((goalInfo, idx, arr) => (
-                    <GoalItem key={idx}>
-                      {getPlayerName(goalInfo.playerId)}
-                      {goalInfo.count > 1 && ` ×${goalInfo.count}`}
-                      {goalInfo.assistPlayerId && (
-                        <GoalAssist> (🅰️ {getPlayerName(goalInfo.assistPlayerId)})</GoalAssist>
-                      )}
-                      {goalInfo.minutes.length > 0 && (
-                        <GoalAssist> {goalInfo.minutes.map(m => `${m}'`).join(', ')}</GoalAssist>
-                      )}
-                      {idx < arr.length - 1 && ', '}
-                    </GoalItem>
-                  ))}
-                </GoalsList>
-              )}
-            </MatchCard>
-          ))
+              </MatchRow>
+            ))}
+          </MatchList>
         )}
       </Card>
 
@@ -1237,7 +1154,7 @@ export const GameDayView: React.FC = () => {
       {isAdmin && showTransfer && (
         <Modal onClick={() => setShowTransfer(false)}>
           <ModalContent onClick={e => e.stopPropagation()}>
-            <Subtitle>🔄 Трансфер гравця</Subtitle>
+            <Subtitle>Трансфер гравця</Subtitle>
 
             <FormGroup>
               <Label>Гравець</Label>

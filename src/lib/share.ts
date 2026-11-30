@@ -53,7 +53,7 @@ export const shareNodeAsImage = async (
   const fontEmbedCSS = await getFontEmbedCss();
   const blob = await toBlob(node, {
     pixelRatio: 1,
-    backgroundColor: '#0f1419',
+    backgroundColor: '#0e100f',
     // We supply the font CSS ourselves; skip html-to-image's own (CORS-failing) lookup
     ...(fontEmbedCSS ? { fontEmbedCSS } : { skipFonts: true }),
   });

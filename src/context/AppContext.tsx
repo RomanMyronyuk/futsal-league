@@ -15,6 +15,7 @@ import { Team, Player, GameDay, Match, PlayerStats, TeamDayStats, Season, LiveMa
 import { toMatch } from '@/lib/live';
 import { computePlayerStats, computeTeamDayStats } from '@/lib/stats';
 import { newId } from '@/lib/id';
+import { bibColor } from '@/lib/teamColors';
 import { computeElo, EloResult } from '@/lib/elo';
 import { ChemistryIndex, computeChemistry } from '@/lib/chemistry';
 import { AchievementEvent, computeAchievementEvents } from '@/lib/achievements';
@@ -189,11 +190,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       collection(db, 'teams'),
       { includeMetadataChanges: true },
       snapshot => {
-        setTeams(
-          snapshot.empty
-            ? DEFAULT_TEAMS
-            : (snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as Team[])
-        );
+        const raw = snapshot.empty
+          ? DEFAULT_TEAMS
+          : (snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as Team[]);
+        // Show teams in the design-system bib colours (stored data is not changed)
+        setTeams(raw.map(t => ({ ...t, color: bibColor(t.name, t.color) })));
         setIsFirebaseConnected(!snapshot.metadata.fromCache);
         markLoaded('teams');
       },

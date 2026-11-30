@@ -108,19 +108,25 @@ const ColHead = styled.th`
  * Diverging scale centred on the league's average win rate (with 3 teams and draws it is
  * well below 50%): red = worse than usual, neutral = average, green = better.
  */
+const cellStrength = (rate: number, baseline: number) => Math.max(-1, Math.min(1, (rate - baseline) / 0.3));
+
+/** Better than average = cream, worse = muted coral; colour stays reserved for teams. */
 const cellColor = (rate: number, baseline: number) => {
-  const t = Math.max(-1, Math.min(1, (rate - baseline) / 0.3));
-  return t >= 0 ? `rgba(34, 197, 94, ${0.15 + 0.7 * t})` : `rgba(239, 68, 68, ${0.15 + 0.7 * -t})`;
+  const t = cellStrength(rate, baseline);
+  return t >= 0 ? `rgba(255, 252, 225, ${0.08 + 0.8 * t})` : `rgba(255, 138, 122, ${0.08 + 0.55 * -t})`;
 };
 
-const Cell = styled.td<{ $bg?: string }>`
+/** Dark text on strong cream cells, cream text otherwise (contrast). */
+const cellInk = (rate: number, baseline: number) => (cellStrength(rate, baseline) > 0.45 ? '#0e100f' : '#fffce1');
+
+const Cell = styled.td<{ $bg?: string; $ink?: string }>`
   width: 38px;
   min-width: 38px;
   height: 32px;
   text-align: center;
   border-radius: 6px;
   font-weight: 700;
-  color: ${({ theme }) => theme.colors.text.primary};
+  color: ${({ $ink, theme }) => $ink ?? theme.colors.text.primary};
   background: ${({ $bg, theme }) => $bg ?? theme.colors.backgroundSecondary};
 `;
 
@@ -136,7 +142,7 @@ const Legend = styled.div`
     width: 140px;
     height: 8px;
     border-radius: 4px;
-    background: linear-gradient(90deg, rgba(239, 68, 68, 0.85), rgba(148, 163, 184, 0.2), rgba(34, 197, 94, 0.85));
+    background: linear-gradient(90deg, rgba(255, 138, 122, 0.63), rgba(255, 252, 225, 0.08), rgba(255, 252, 225, 0.88));
   }
 `;
 
@@ -180,7 +186,7 @@ export const ChemistryPage: React.FC = () => {
   return (
     <Container>
       <PageHeader>
-        <Title style={{ margin: 0 }}>🤝 Дуети</Title>
+        <Title style={{ margin: 0 }}>Дуети</Title>
         <SeasonSelector />
       </PageHeader>
 
@@ -205,12 +211,12 @@ export const ChemistryPage: React.FC = () => {
       ) : (
         <Columns>
           <Card>
-            <Subtitle>💚 Найкращі зв'язки</Subtitle>
+            <Subtitle>Найкращі зв'язки</Subtitle>
             {best.map(renderDuo)}
           </Card>
           {worst.length > 0 && (
             <Card>
-              <Subtitle>💔 Не складається</Subtitle>
+              <Subtitle>Не складається</Subtitle>
               {worst.map(renderDuo)}
             </Card>
           )}
@@ -219,7 +225,7 @@ export const ChemistryPage: React.FC = () => {
 
       {matrixPlayers.length > 1 && (
         <Card>
-          <Subtitle>🗺️ Карта: % перемог разом</Subtitle>
+          <Subtitle>Карта: % перемог разом</Subtitle>
           <MatrixWrapper>
             <Matrix>
               <thead>
@@ -252,6 +258,7 @@ export const ChemistryPage: React.FC = () => {
                         <Cell
                           key={colId}
                           $bg={cellColor(winRate(together), baseline)}
+                          $ink={cellInk(winRate(together), baseline)}
                           title={`${name(rowId)} + ${name(colId)}: ${together.wins}В ${together.draws}Н ${together.losses}П (${together.matches} матчів)`}
                         >
                           {Math.round(winRate(together) * 100)}

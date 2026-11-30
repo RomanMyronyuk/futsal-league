@@ -37,13 +37,14 @@ const Avatar = styled.div`
   width: 72px;
   height: 72px;
   border-radius: ${({ theme }) => theme.borderRadius.full};
-  background: ${({ theme }) => theme.colors.gradients.primary};
+  background: ${({ theme }) => theme.colors.secondary};
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 26px;
   font-weight: 800;
-  color: white;
+  color: ${({ theme }) => theme.colors.text.primary};
+  font-style: italic;
   text-transform: uppercase;
   flex-shrink: 0;
 `;
@@ -128,7 +129,7 @@ const FormDot = styled.span<{ $r: 'W' | 'D' | 'L' }>`
   justify-content: center;
   font-size: 13px;
   font-weight: 800;
-  color: white;
+  color: #0e100f;
   background: ${({ $r, theme }) =>
     $r === 'W' ? theme.colors.success : $r === 'L' ? theme.colors.error : theme.colors.text.disabled};
 `;
@@ -332,7 +333,7 @@ export const PlayerProfilePage: React.FC = () => {
           </Tiles>
 
           <Card>
-            <Subtitle>📈 Форма (останні {lastForm.length})</Subtitle>
+            <Subtitle>Форма (останні {lastForm.length})</Subtitle>
             <FormRow>
               {lastForm.map(a => (
                 <FormDot
@@ -352,14 +353,14 @@ export const PlayerProfilePage: React.FC = () => {
               {ratingHistory.length > 0 ? <RatingChart points={ratingHistory} /> : <Muted>Ще немає даних</Muted>}
             </Card>
             <Card>
-              <Subtitle>⚽ Голи та асисти по днях</Subtitle>
+              <Subtitle>Голи та асисти по днях</Subtitle>
               <ContributionsChart days={contributions} />
             </Card>
           </Grid2>
 
           <Grid2>
             <Card>
-              <Subtitle>🤝 Партнери</Subtitle>
+              <Subtitle>Партнери</Subtitle>
               {partners.length === 0 ? (
                 <Muted>Потрібно хоча б {MIN_PAIR_MATCHES} матчі разом</Muted>
               ) : (
@@ -376,7 +377,7 @@ export const PlayerProfilePage: React.FC = () => {
               )}
             </Card>
             <Card>
-              <Subtitle>⚔️ Суперники</Subtitle>
+              <Subtitle>Суперники</Subtitle>
               {rivals.length === 0 ? (
                 <Muted>Потрібно хоча б {MIN_PAIR_MATCHES} матчі один проти одного</Muted>
               ) : (
@@ -396,7 +397,7 @@ export const PlayerProfilePage: React.FC = () => {
 
           {achievements.length > 0 && (
             <Card>
-              <Subtitle>🎖️ Досягнення</Subtitle>
+              <Subtitle>Досягнення</Subtitle>
               <AchievementGrid>
                 {achievements.map(a => (
                   <AchievementCard key={a.def.id} title={a.def.description}>
@@ -416,7 +417,7 @@ export const PlayerProfilePage: React.FC = () => {
           )}
 
           <Card>
-            <Subtitle>📅 Історія</Subtitle>
+            <Subtitle>Історія</Subtitle>
             <TableWrapper>
               <Table>
                 <thead>
@@ -437,7 +438,7 @@ export const PlayerProfilePage: React.FC = () => {
                           {d.day.name}
                         </Link>
                         {d.day.mvpPlayerId === id && ' 🏅'}
-                        <div style={{ fontSize: '12px', color: '#94a3b8' }}>{fmtDate(d.day.date)}</div>
+                        <div style={{ fontSize: '12px', color: '#8a8a7c' }}>{fmtDate(d.day.date)}</div>
                       </Td>
                       <Td>
                         {d.teamIds.map(tid => (
@@ -454,7 +455,7 @@ export const PlayerProfilePage: React.FC = () => {
                       <Td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                         {d.rating ?? '—'}
                         {d.change !== undefined && d.change !== 0 && (
-                          <span style={{ fontSize: '12px', color: d.change > 0 ? '#10b981' : '#ef4444' }}>
+                          <span style={{ fontSize: '12px', color: d.change > 0 ? '#fffce1' : '#ff8a7a' }}>
                             {' '}
                             {d.change > 0 ? `+${d.change}` : d.change}
                           </span>
