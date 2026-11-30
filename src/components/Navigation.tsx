@@ -396,6 +396,99 @@ const ErrorMessage = styled.div`
   text-align: center;
 `;
 
+const InfoMessage = styled.div`
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: #22c55e;
+  padding: 10px 14px;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  font-size: 13px;
+  text-align: center;
+`;
+
+const ModeTabs = styled.div`
+  display: flex;
+  gap: 4px;
+  background: ${({ theme }) => theme.colors.backgroundSecondary};
+  padding: 4px;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+`;
+
+const ModeTab = styled.button<{ $active: boolean }>`
+  flex: 1;
+  padding: 8px;
+  border: none;
+  border-radius: ${({ theme }) => theme.borderRadius.sm};
+  font-weight: 600;
+  cursor: pointer;
+  background: ${({ $active, theme }) => ($active ? theme.colors.primary : 'transparent')};
+  color: ${({ $active, theme }) => ($active ? 'white' : theme.colors.text.secondary)};
+`;
+
+const TextLink = styled.button`
+  background: none;
+  border: none;
+  padding: 0;
+  color: ${({ theme }) => theme.colors.text.secondary};
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  align-self: flex-end;
+
+  &:hover {
+    color: ${({ theme }) => theme.colors.primary};
+  }
+`;
+
+const OrDivider = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: ${({ theme }) => theme.colors.text.disabled};
+  font-size: 12px;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: ${({ theme }) => theme.colors.border};
+  }
+`;
+
+const GoogleButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.surface};
+  color: ${({ theme }) => theme.colors.text.primary};
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.surfaceHover};
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+`;
+
+const ProfileLink = styled(Link)`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  color: inherit;
+  text-decoration: none;
+`;
+
 const ButtonGroup = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
@@ -444,15 +537,41 @@ const CancelButton = styled.button`
   }
 `;
 
+type AuthMode = 'login' | 'register' | 'reset';
+
+const GoogleIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+    <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+  </svg>
+);
+
 export const Navigation: React.FC = () => {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
+  const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
-  const { user, isAuthenticated, isAdmin, signIn, signOut, error, clearError } = useAuth();
+
+  const {
+    user,
+    profile,
+    isAuthenticated,
+    isAdmin,
+    signIn,
+    signUp,
+    signInWithGoogle,
+    resetPassword,
+    signOut,
+    error,
+    info,
+    clearError,
+  } = useAuth();
 
   const install = useInstallPrompt();
   const closeMenu = () => setIsOpen(false);
@@ -463,40 +582,62 @@ export const Navigation: React.FC = () => {
     { path: '/teams', label: 'Команди' },
     { path: '/stats', label: 'Статистика' },
     { path: '/chemistry', label: 'Хімія' },
+    { path: '/records', label: 'Рекорди' },
+    ...(isAdmin ? [{ path: '/admin', label: '⚙️ Адмін' }] : []),
   ];
+
+  const switchMode = (next: AuthMode) => {
+    setMode(next);
+    setPassword('');
+    clearError();
+  };
 
   const handleOpenLogin = () => {
     closeMenu();
     setShowLogin(true);
+    setMode('login');
     setEmail('');
     setPassword('');
+    setDisplayName('');
     clearError();
   };
 
   const handleCloseLogin = () => {
     setShowLogin(false);
-    setEmail('');
     setPassword('');
     clearError();
   };
 
-  const handleSubmitLogin = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    const success = await signIn(email, password);
+    let ok = false;
+    if (mode === 'login') ok = await signIn(email, password);
+    else if (mode === 'register') ok = await signUp(email, password, displayName.trim());
+    else await resetPassword(email);
     setIsSubmitting(false);
-    if (success) {
-      handleCloseLogin();
-    }
+    if (ok) handleCloseLogin();
+  };
+
+  const handleGoogle = async () => {
+    setIsSubmitting(true);
+    const ok = await signInWithGoogle();
+    setIsSubmitting(false);
+    if (ok) handleCloseLogin();
   };
 
   const handleLogout = async () => {
     closeMenu();
     await signOut();
   };
-  
-  // Extract display name from email (part before @)
-  const displayName = user?.email?.split('@')[0] || 'User';
+
+  const displayLabel = profile?.displayName || user?.email?.split('@')[0] || 'User';
+
+  const canSubmit =
+    !!email &&
+    !isSubmitting &&
+    (mode === 'reset' || password.length >= 6) &&
+    (mode !== 'register' || displayName.trim().length > 0);
 
   return (
     <>
@@ -506,29 +647,25 @@ export const Navigation: React.FC = () => {
             <LogoIcon>⚽</LogoIcon>
             Futsal League
           </Logo>
-          
-          <MenuButton 
-            onClick={() => setIsOpen(!isOpen)} 
-            $isOpen={isOpen}
-            aria-label="Toggle menu"
-          >
+
+          <MenuButton onClick={() => setIsOpen(!isOpen)} $isOpen={isOpen} aria-label="Toggle menu">
             <span />
             <span />
             <span />
           </MenuButton>
-          
+
           <NavLinks $isOpen={isOpen}>
             {navItems.map(item => (
-              <NavLink 
+              <NavLink
                 key={item.path}
-                to={item.path} 
-                $active={location.pathname === item.path} 
+                to={item.path}
+                $active={location.pathname === item.path}
                 onClick={closeMenu}
               >
                 {item.label}
               </NavLink>
             ))}
-            
+
             {/* Auth section */}
             <UserSection>
               {install && (
@@ -545,11 +682,24 @@ export const Navigation: React.FC = () => {
               )}
               {isAuthenticated && user ? (
                 <>
-                  <UserInfo>
-                    <UserAvatar>{displayName[0].toUpperCase()}</UserAvatar>
-                    <UserName>{displayName}</UserName>
-                  </UserInfo>
-                  {!isAdmin && <GuestBadge title="Немає прав на редагування">Лише перегляд</GuestBadge>}
+                  {profile?.playerId ? (
+                    <ProfileLink to={`/players/${profile.playerId}`} onClick={closeMenu} title="Мій профіль гравця">
+                      <UserInfo>
+                        <UserAvatar>{displayLabel[0].toUpperCase()}</UserAvatar>
+                        <UserName>{displayLabel}</UserName>
+                      </UserInfo>
+                    </ProfileLink>
+                  ) : (
+                    <UserInfo title={user.email ?? ''}>
+                      <UserAvatar>{displayLabel[0].toUpperCase()}</UserAvatar>
+                      <UserName>{displayLabel}</UserName>
+                    </UserInfo>
+                  )}
+                  {!isAdmin && !profile?.playerId && (
+                    <GuestBadge title="Попросіть адміністратора пов'язати акаунт з вашим гравцем">
+                      Очікує прив'язки
+                    </GuestBadge>
+                  )}
                   <AuthButton $variant="logout" onClick={handleLogout}>
                     Вийти
                   </AuthButton>
@@ -567,18 +717,44 @@ export const Navigation: React.FC = () => {
         </NavContainer>
       </Nav>
 
-      {/* Login Modal */}
       {showLogin && (
         <ModalOverlay onClick={handleCloseLogin}>
-          <LoginModal onClick={e => e.stopPropagation()}>
+          <LoginModal onClick={e => e.stopPropagation()} role="dialog" aria-label="Вхід">
             <LoginTitle>
               <span>⚽</span>
-              Вхід в систему
+              {mode === 'register' ? 'Реєстрація' : mode === 'reset' ? 'Відновлення пароля' : 'Вхід'}
             </LoginTitle>
-            
-            <LoginForm onSubmit={handleSubmitLogin}>
+
+            {mode !== 'reset' && (
+              <ModeTabs>
+                <ModeTab type="button" $active={mode === 'login'} onClick={() => switchMode('login')}>
+                  Вхід
+                </ModeTab>
+                <ModeTab type="button" $active={mode === 'register'} onClick={() => switchMode('register')}>
+                  Реєстрація
+                </ModeTab>
+              </ModeTabs>
+            )}
+
+            <LoginForm onSubmit={handleSubmit}>
               {error && <ErrorMessage>{error}</ErrorMessage>}
-              
+              {info && <InfoMessage>{info}</InfoMessage>}
+
+              {mode === 'register' && (
+                <FormGroup>
+                  <Label>Ім'я</Label>
+                  <Input
+                    type="text"
+                    value={displayName}
+                    onChange={e => setDisplayName(e.target.value)}
+                    placeholder="Як вас звати"
+                    maxLength={60}
+                    autoComplete="name"
+                    autoFocus
+                  />
+                </FormGroup>
+              )}
+
               <FormGroup>
                 <Label>Email</Label>
                 <Input
@@ -586,30 +762,54 @@ export const Navigation: React.FC = () => {
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   placeholder="Введіть email"
-                  autoFocus
+                  autoFocus={mode !== 'register'}
                   autoComplete="email"
                 />
               </FormGroup>
-              
-              <FormGroup>
-                <Label>Пароль</Label>
-                <Input
-                  type="password"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  placeholder="Введіть пароль"
-                  autoComplete="current-password"
-                />
-              </FormGroup>
-              
+
+              {mode !== 'reset' && (
+                <FormGroup>
+                  <Label>Пароль</Label>
+                  <Input
+                    type="password"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder={mode === 'register' ? 'Мінімум 6 символів' : 'Введіть пароль'}
+                    autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                  />
+                </FormGroup>
+              )}
+
+              {mode === 'login' && (
+                <TextLink type="button" onClick={() => switchMode('reset')}>
+                  Забули пароль?
+                </TextLink>
+              )}
+
               <ButtonGroup>
-                <CancelButton type="button" onClick={handleCloseLogin}>
-                  Скасувати
+                <CancelButton type="button" onClick={mode === 'reset' ? () => switchMode('login') : handleCloseLogin}>
+                  {mode === 'reset' ? '← Назад' : 'Скасувати'}
                 </CancelButton>
-                <SubmitButton type="submit" disabled={!email || !password || isSubmitting}>
-                  {isSubmitting ? 'Вхід...' : 'Увійти'}
+                <SubmitButton type="submit" disabled={!canSubmit}>
+                  {isSubmitting
+                    ? 'Зачекайте...'
+                    : mode === 'register'
+                      ? 'Створити акаунт'
+                      : mode === 'reset'
+                        ? 'Надіслати лист'
+                        : 'Увійти'}
                 </SubmitButton>
               </ButtonGroup>
+
+              {mode !== 'reset' && (
+                <>
+                  <OrDivider>або</OrDivider>
+                  <GoogleButton type="button" onClick={handleGoogle} disabled={isSubmitting}>
+                    <GoogleIcon />
+                    Продовжити з Google
+                  </GoogleButton>
+                </>
+              )}
             </LoginForm>
           </LoginModal>
         </ModalOverlay>

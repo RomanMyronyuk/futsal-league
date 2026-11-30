@@ -1,0 +1,61 @@
+import { describe, it, expect } from 'vitest';
+import { computeAwards, filterBySeason, seasonForDate } from './seasons';
+import { computePlayerStats } from './stats';
+import { computeChemistry } from './chemistry';
+import { computeElo } from './elo';
+import { assign, gameDay, goal, match, player } from './__fixtures__/league';
+
+const season = { id: 's', name: '2026', startDate: '2026-01-01', endDate: '2026-12-31' };
+
+describe('filterBySeason', () => {
+  const days = [
+    gameDay('a', '2025-12-31', [], []),
+    gameDay('b', '2026-01-01', [], []),
+    gameDay('c', '2026-12-31', [], []),
+    gameDay('d', '2027-01-01', [], []),
+  ];
+  it('includes both boundaries', () => {
+    expect(filterBySeason(days, season).map(d => d.id)).toEqual(['b', 'c']);
+  });
+  it('returns everything without a season', () => {
+    expect(filterBySeason(days, null)).toHaveLength(4);
+  });
+  it('finds the season for a date', () => {
+    expect(seasonForDate([season], '2026-05-05')?.id).toBe('s');
+    expect(seasonForDate([season], '2025-05-05')).toBeUndefined();
+  });
+});
+
+describe('computeAwards', () => {
+  const players = ['a', 'b', 'c', 'd'].map(player);
+  // a+b always together and win; c+d lose. 6 matches.
+  const matches = Array.from({ length: 6 }, (_, i) =>
+    match('A', 2, 'B', 0, i, [goal('a', 'A', 'b'), goal(i % 2 ? 'a' : 'b', 'A')])
+  );
+  const days = [
+    gameDay('d1', '2026-02-01', assign({ a: 'A', b: 'A', c: 'B', d: 'B' }), matches, { mvpPlayerId: 'a' }),
+  ];
+  const awards = computeAwards(days, computePlayerStats(players, days), computeChemistry(days), computeElo(days));
+  const byId = Object.fromEntries(awards.map(a => [a.id, a]));
+
+  it('picks the top scorer and assister', () => {
+    expect(byId['top-scorer'].winners).toEqual([['a']]);
+    expect(byId['top-scorer'].value).toBe('9 голів');
+    expect(byId['top-assister'].winners).toEqual([['b']]);
+  });
+
+  it('shares ties', () => {
+    expect(byId['win-rate'].winners).toEqual([['a'], ['b']]);
+    expect(byId['most-days'].winners).toHaveLength(4);
+  });
+
+  it('includes MVP king, duo and progress', () => {
+    expect(byId['mvp-king'].winners).toEqual([['a']]);
+    expect(byId['duo'].winners).toEqual([['a', 'b']]);
+    expect(byId['progress'].winners.flat().sort()).toEqual(['a', 'b']);
+  });
+
+  it('returns nothing for an empty season', () => {
+    expect(computeAwards([], computePlayerStats(players, []), computeChemistry([]), computeElo([]))).toEqual([]);
+  });
+});

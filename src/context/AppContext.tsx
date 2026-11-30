@@ -11,7 +11,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db } from '@/config/firebase';
-import { Team, Player, GameDay, Match, PlayerStats, TeamDayStats } from '@/types';
+import { Team, Player, GameDay, Match, PlayerStats, TeamDayStats, Season } from '@/types';
 import { computePlayerStats, computeTeamDayStats } from '@/lib/stats';
 import { newId } from '@/lib/id';
 import { computeElo, EloResult } from '@/lib/elo';
@@ -52,6 +52,15 @@ interface AppContextType {
   // Player transfers during game day
   transferPlayer: (gameDayId: string, playerId: string, fromTeamId: string, toTeamId: string) => Promise<void>;
 
+  // Seasons
+  seasons: Season[];
+  addSeason: (season: Omit<Season, 'id'>) => Promise<void>;
+  updateSeason: (id: string, season: Omit<Season, 'id'>) => Promise<void>;
+  deleteSeason: (id: string) => Promise<void>;
+  /** '' = весь час */
+  selectedSeasonId: string;
+  setSelectedSeasonId: (id: string) => void;
+
   // Statistics
   getTeamDayStats: (gameDayId: string) => TeamDayStats[];
   getPlayerStats: () => PlayerStats[];
@@ -61,6 +70,8 @@ interface AppContextType {
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
+
+const SEASON_KEY = 'futsal-league:season';
 
 const DEFAULT_TEAMS: Team[] = [
   { id: '1', name: 'Сині', color: '#2196F3' },
@@ -124,7 +135,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [teams, setTeams] = useState<Team[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
   const [gameDays, setGameDays] = useState<GameDay[]>([]);
-  const [loaded, setLoaded] = useState({ teams: false, players: false, gameDays: false });
+  const [seasons, setSeasons] = useState<Season[]>([]);
+  const [loaded, setLoaded] = useState({ teams: false, players: false, gameDays: false, seasons: false });
+  const [selectedSeasonId, setSelectedSeasonIdState] = useState<string>(() => {
+    try {
+      return localStorage.getItem(SEASON_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const setSelectedSeasonId = (id: string) => {
+    setSelectedSeasonIdState(id);
+    try {
+      localStorage.setItem(SEASON_KEY, id);
+    } catch {
+      // storage unavailable (private mode): selection just isn't remembered
+    }
+  };
   const [isFirebaseConnected, setIsFirebaseConnected] = useState(false);
   const [isOnline, setIsOnline] = useState(() => !isOffline());
 
@@ -182,14 +209,35 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       onError('gameDays')
     );
 
+    const unsubSeasons = onSnapshot(
+      collection(db, 'seasons'),
+      snapshot => {
+        setSeasons(
+          (snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as Season[]).sort((a, b) =>
+            a.startDate < b.startDate ? 1 : -1
+          )
+        );
+        markLoaded('seasons');
+      },
+      onError('seasons')
+    );
+
     return () => {
       unsubTeams();
       unsubPlayers();
       unsubGameDays();
+      unsubSeasons();
     };
   }, []);
 
-  const isLoading = !(loaded.teams && loaded.players && loaded.gameDays);
+  const isLoading = !(loaded.teams && loaded.players && loaded.gameDays && loaded.seasons);
+
+  // A remembered season that no longer exists falls back to "all time"
+  useEffect(() => {
+    if (loaded.seasons && selectedSeasonId && !seasons.some(s => s.id === selectedSeasonId)) {
+      setSelectedSeasonIdState('');
+    }
+  }, [loaded.seasons, seasons, selectedSeasonId]);
 
   // Teams
   const addTeam = (team: Omit<Team, 'id'>) =>
@@ -293,6 +341,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }))
     );
 
+  // Seasons
+  const addSeason = (season: Omit<Season, 'id'>) =>
+    write('створення сезону', () => setDoc(doc(db, 'seasons', newId()), season));
+  const updateSeason = (id: string, season: Omit<Season, 'id'>) =>
+    write('оновлення сезону', () => setDoc(doc(db, 'seasons', id), season));
+  const deleteSeason = (id: string) =>
+    write('видалення сезону', () => deleteDoc(doc(db, 'seasons', id)));
+
   // Statistics (memoized: recomputed only when data changes)
   const playerStats = useMemo(() => computePlayerStats(players, gameDays), [players, gameDays]);
 
@@ -329,6 +385,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     updateMatch,
     deleteMatch,
     transferPlayer,
+    seasons,
+    addSeason,
+    updateSeason,
+    deleteSeason,
+    selectedSeasonId,
+    setSelectedSeasonId,
     getTeamDayStats,
     getPlayerStats,
     achievementEvents,

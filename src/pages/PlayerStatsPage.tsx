@@ -1,6 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { PlayerLink } from '@/components/PlayerLink';
+import { SeasonSelector } from '@/components/SeasonSelector';
+import { AwardsCard } from '@/components/AwardsCard';
+import { useSeasonData } from '@/hooks/useSeasonData';
+import { computeAwards } from '@/lib/seasons';
 import {
   Container,
   Title,
@@ -258,8 +262,13 @@ const CoefficientBadge = styled.span<{ $value: number }>`
 type ViewMode = 'rating' | 'goals' | 'results' | 'coefficients';
 
 export const PlayerStatsPage: React.FC = () => {
-  const { getPlayerStats, teams, elo } = useApp();
-  const playerStats = getPlayerStats();
+  const { teams, players } = useApp();
+  const { season, gameDays: seasonGameDays, playerStats, elo, careerElo, chemistry } = useSeasonData();
+  const awards = useMemo(
+    () => computeAwards(seasonGameDays, playerStats, chemistry, careerElo),
+    [seasonGameDays, playerStats, chemistry, careerElo]
+  );
+  const playerName = (id: string) => players.find(p => p.id === id)?.name ?? '?';
   const [viewMode, setViewMode] = useState<ViewMode>('rating');
   const ratingOf = (playerId: string) => elo.ratings[playerId];
 
@@ -307,7 +316,14 @@ export const PlayerStatsPage: React.FC = () => {
     <Container>
       <PageHeader>
         <Title style={{ margin: 0 }}>Статистика гравців</Title>
+        <SeasonSelector />
       </PageHeader>
+
+      <AwardsCard
+        awards={awards}
+        title={season ? `🏆 Нагороди сезону «${season.name}»` : '🏆 Нагороди за весь час'}
+        playerName={playerName}
+      />
 
       {/* Summary stats cards */}
       {activePlayerStats.length > 0 && (

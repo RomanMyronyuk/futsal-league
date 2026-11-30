@@ -3,6 +3,8 @@ import styled from 'styled-components';
 import { useApp } from '@/context/AppContext';
 import { Container, Title, Card, Subtitle, PageHeader, EmptyState } from '@/components/UI';
 import { PlayerLink } from '@/components/PlayerLink';
+import { SeasonSelector } from '@/components/SeasonSelector';
+import { useSeasonData } from '@/hooks/useSeasonData';
 import { Duo, getDuos, getPair, winRate } from '@/lib/chemistry';
 import { leagueWinRate } from '@/lib/stats';
 
@@ -141,7 +143,8 @@ const Legend = styled.div`
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 export const ChemistryPage: React.FC = () => {
-  const { players, chemistry, getPlayerStats } = useApp();
+  const { players } = useApp();
+  const { chemistry, playerStats } = useSeasonData();
   const [minMatches, setMinMatches] = useState(3);
 
   const name = (id: string) => players.find(p => p.id === id)?.name ?? '?';
@@ -152,13 +155,13 @@ export const ChemistryPage: React.FC = () => {
   const worst = duos.slice(Math.max(best.length, duos.length - 5)).reverse();
 
   // Matrix: active players ordered by matches played
-  const matrixPlayers = getPlayerStats()
+  const matrixPlayers = [...playerStats]
     .filter(s => s.totalMatches > 0)
     .sort((a, b) => b.totalMatches - a.totalMatches)
     .map(s => s.playerId);
 
   // League-wide win rate per appearance, used as the neutral midpoint of the heatmap
-  const baseline = leagueWinRate(getPlayerStats());
+  const baseline = leagueWinRate(playerStats);
 
   const renderDuo = (d: Duo) => (
     <DuoRow key={`${d.a}-${d.b}`}>
@@ -178,6 +181,7 @@ export const ChemistryPage: React.FC = () => {
     <Container>
       <PageHeader>
         <Title style={{ margin: 0 }}>🧪 Хімія</Title>
+        <SeasonSelector />
       </PageHeader>
 
       <Card>
