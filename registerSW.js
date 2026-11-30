@@ -1,1 +1,0 @@
-if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/futsal-league/sw.js', { scope: '/futsal-league/' })})}
