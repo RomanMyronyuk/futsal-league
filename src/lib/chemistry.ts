@@ -53,17 +53,21 @@ export const computeChemistry = (gameDays: GameDay[]): ChemistryIndex => {
 export const getPair = (index: ChemistryIndex, playerId: string, otherId: string): PairView | undefined =>
   index.get(playerId)?.get(otherId);
 
-/** Best / worst partners of a player (by score rate together). */
+/** Ranking shown in the UI: win rate, then score rate (draws), then sample size. */
+const byRecord = (a: Record3, b: Record3) =>
+  winRate(b) - winRate(a) || scoreRate(b) - scoreRate(a) || b.matches - a.matches;
+
+/** Best / worst partners of a player (by win rate together). */
 export const getPartners = (index: ChemistryIndex, playerId: string, minMatches: number): PairView[] =>
   Array.from(index.get(playerId)?.values() ?? [])
     .filter(p => p.together.matches >= minMatches)
-    .sort((a, b) => scoreRate(b.together) - scoreRate(a.together) || b.together.matches - a.together.matches);
+    .sort((a, b) => byRecord(a.together, b.together));
 
 /** Opponents sorted from "easiest" to "hardest" for the player. */
 export const getRivals = (index: ChemistryIndex, playerId: string, minMatches: number): PairView[] =>
   Array.from(index.get(playerId)?.values() ?? [])
     .filter(p => p.against.matches >= minMatches)
-    .sort((a, b) => scoreRate(b.against) - scoreRate(a.against) || b.against.matches - a.against.matches);
+    .sort((a, b) => byRecord(a.against, b.against));
 
 export interface Duo {
   a: string;
@@ -79,7 +83,5 @@ export const getDuos = (index: ChemistryIndex, minMatches: number): Duo[] => {
       if (a < b && pair.together.matches >= minMatches) duos.push({ a, b, record: pair.together });
     });
   });
-  return duos.sort(
-    (x, y) => scoreRate(y.record) - scoreRate(x.record) || y.record.matches - x.record.matches
-  );
+  return duos.sort((x, y) => byRecord(x.record, y.record));
 };

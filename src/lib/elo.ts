@@ -69,14 +69,17 @@ export const computeElo = (gameDays: GameDay[]): EloResult => {
 
     sortMatches(day.matches).forEach(match => {
       const { team1, team2 } = getMatchLineups(day, match);
-      if (team1.length === 0 || team2.length === 0) return;
+      // Lineups are often incomplete (only some players get assigned). A side with no
+      // known players is treated as an average (starting-rating) team and is not updated.
+      if (team1.length === 0 && team2.length === 0) return;
 
       [...team1, ...team2].forEach(id => {
         if (!startOfDay.has(id)) startOfDay.set(id, get(id).rating);
       });
 
-      const r1 = average(team1.map(id => get(id).rating));
-      const r2 = average(team2.map(id => get(id).rating));
+      const teamRating = (ids: string[]) => (ids.length ? average(ids.map(id => get(id).rating)) : ELO_START);
+      const r1 = teamRating(team1);
+      const r2 = teamRating(team2);
       const actual1 = match.score1 > match.score2 ? 1 : match.score1 < match.score2 ? 0 : 0.5;
       const mult = marginMultiplier(match.score1 - match.score2);
       const delta1 = mult * (actual1 - expectedScore(r1, r2)); // team2 delta is -delta1

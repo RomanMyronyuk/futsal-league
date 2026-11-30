@@ -51,14 +51,17 @@ describe('computeElo', () => {
     expect(ratings.a.rating).toBeGreaterThan(ratings.b.rating);
   });
 
-  it('records history per game day and skips one-sided matches', () => {
+  it('treats a side with unknown lineup as a starting-rating team', () => {
     const days = [
       gameDay('d1', '2026-01-01', assign({ a: 'A', b: 'B' }), [match('A', 1, 'B', 0, 1)]),
-      gameDay('d2', '2026-01-08', assign({ a: 'A' }), [match('A', 1, 'B', 0, 1)]), // nobody on B
+      gameDay('d2', '2026-01-08', assign({ a: 'A' }), [match('A', 1, 'B', 0, 1)]), // nobody known on B
+      gameDay('d3', '2026-01-15', assign({ x: 'C' }), [match('A', 1, 'B', 0, 1)]), // nobody known at all
     ];
     const { history, ratings } = computeElo(days);
-    expect(history.a.map(h => h.gameDayId)).toEqual(['d1']);
-    expect(ratings.a.matches).toBe(1);
+    expect(history.a.map(h => h.gameDayId)).toEqual(['d1', 'd2']);
+    expect(ratings.a.matches).toBe(2);
+    expect(ratings.a.lastChange).toBeGreaterThan(0);
+    expect(ratings.b.matches).toBe(1);
     expect(ratingOf({ ratings, history }, 'unknown')).toBe(ELO_START);
   });
 

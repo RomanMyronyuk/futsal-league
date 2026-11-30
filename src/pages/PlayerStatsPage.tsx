@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { PlayerLink } from '@/components/PlayerLink';
 import {
   Container,
   Title,
@@ -429,7 +430,7 @@ export const PlayerStatsPage: React.FC = () => {
                           {getInitials(stat.playerName)}
                         </PlayerAvatar>
                         <div>
-                          <PlayerName>{stat.playerName}</PlayerName>
+                          <PlayerName><PlayerLink playerId={stat.playerId}>{stat.playerName}</PlayerLink></PlayerName>
                           <div style={{ fontSize: '12px', color: '#64748b' }}>
                             {stat.gameDaysPlayed} днів
                           </div>

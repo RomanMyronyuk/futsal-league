@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import { useApp } from '@/context/AppContext';
 import { Container, Title, Card, Subtitle, PageHeader, EmptyState } from '@/components/UI';
 import { PlayerLink } from '@/components/PlayerLink';
-import { Duo, getDuos, getPair, scoreRate, winRate } from '@/lib/chemistry';
+import { Duo, getDuos, getPair, winRate } from '@/lib/chemistry';
 
 const MIN_OPTIONS = [3, 5, 10];
 
@@ -101,9 +101,12 @@ const ColHead = styled.th`
   }
 `;
 
-/** Diverging scale: red (0) – neutral (0.5) – green (1). Low-sample cells are faded. */
-const cellColor = (rate: number) => {
-  const t = Math.max(-1, Math.min(1, (rate - 0.5) * 2));
+/**
+ * Diverging scale centred on the league's average win rate (with 3 teams and draws it is
+ * well below 50%): red = worse than usual, neutral = average, green = better.
+ */
+const cellColor = (rate: number, baseline: number) => {
+  const t = Math.max(-1, Math.min(1, (rate - baseline) / 0.3));
   return t >= 0 ? `rgba(34, 197, 94, ${0.15 + 0.7 * t})` : `rgba(239, 68, 68, ${0.15 + 0.7 * -t})`;
 };
 
@@ -153,6 +156,11 @@ export const ChemistryPage: React.FC = () => {
     .sort((a, b) => b.totalMatches - a.totalMatches)
     .map(s => s.playerId);
 
+  // League-wide win rate per appearance, used as the neutral midpoint of the heatmap
+  const allStats = getPlayerStats();
+  const totalMatches = allStats.reduce((sum, st) => sum + st.totalMatches, 0);
+  const baseline = totalMatches > 0 ? allStats.reduce((sum, st) => sum + st.wins, 0) / totalMatches : 0.5;
+
   const renderDuo = (d: Duo) => (
     <DuoRow key={`${d.a}-${d.b}`}>
       <DuoNames>
@@ -161,7 +169,7 @@ export const ChemistryPage: React.FC = () => {
           {d.record.matches} матчів разом · {d.record.wins}В {d.record.draws}Н {d.record.losses}П
         </DuoMeta>
       </DuoNames>
-      <Rate $value={scoreRate(d.record)} title="Відсоток перемог разом">
+      <Rate $value={winRate(d.record) - baseline + 0.5} title="Відсоток перемог разом">
         {pct(winRate(d.record))}
       </Rate>
     </DuoRow>
@@ -240,7 +248,7 @@ export const ChemistryPage: React.FC = () => {
                       return (
                         <Cell
                           key={colId}
-                          $bg={cellColor(scoreRate(together))}
+                          $bg={cellColor(winRate(together), baseline)}
                           title={`${name(rowId)} + ${name(colId)}: ${together.wins}В ${together.draws}Н ${together.losses}П (${together.matches} матчів)`}
                         >
                           {Math.round(winRate(together) * 100)}
@@ -253,7 +261,8 @@ export const ChemistryPage: React.FC = () => {
             </Matrix>
           </MatrixWrapper>
           <Legend>
-            гірше <span className="bar" /> краще · «·» — менше {minMatches} матчів разом
+            гірше <span className="bar" /> краще · середнє по лізі {pct(baseline)} · «·» — менше {minMatches}{' '}
+            матчів разом
           </Legend>
         </Card>
       )}
