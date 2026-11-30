@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useApp } from '@/context/AppContext';
 import { Container, Title, Card, Subtitle, PageHeader, EmptyState, Select } from '@/components/UI';
-import { PlayerLink } from '@/components/PlayerLink';
+import { PlayerLink, TwoLineName } from '@/components/PlayerLink';
 import { SeasonSelector } from '@/components/SeasonSelector';
 import { useSeasonData } from '@/hooks/useSeasonData';
 import { Duo, getDuos, getPair, getPartners, winRate } from '@/lib/chemistry';
@@ -307,7 +307,7 @@ export const ChemistryPage: React.FC = () => {
                 return (
                   <PartnerRow key={p.otherId}>
                     <div className="who">
-                      <PlayerLink playerId={p.otherId}>{name(p.otherId)}</PlayerLink>
+                      <PlayerLink playerId={p.otherId}><TwoLineName name={name(p.otherId)} /></PlayerLink>
                       <span className="meta">
                         {p.together.matches} матчів · {p.together.wins}В {p.together.draws}Н {p.together.losses}П
                       </span>
@@ -345,7 +345,7 @@ export const ChemistryPage: React.FC = () => {
                 {matrixPlayers.map(rowId => (
                   <tr key={rowId}>
                     <RowHead>
-                      <PlayerLink playerId={rowId}>{name(rowId)}</PlayerLink>
+                      <PlayerLink playerId={rowId}><TwoLineName name={name(rowId)} align="end" /></PlayerLink>
                     </RowHead>
                     {matrixPlayers.map(colId => {
                       if (rowId === colId) return <Cell key={colId} />;

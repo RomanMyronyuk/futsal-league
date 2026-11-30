@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
-import { PlayerLink } from '@/components/PlayerLink';
+import { PlayerLink, TwoLineName } from '@/components/PlayerLink';
 import {
   Container,
   Title,
@@ -208,7 +208,7 @@ export const PlayersPage: React.FC = () => {
                       ) : (
                         <PlayerInfo>
                           <PlayerAvatar>{getInitials(player.name)}</PlayerAvatar>
-                          <PlayerName><PlayerLink playerId={player.id}>{player.name}</PlayerLink></PlayerName>
+                          <PlayerName><PlayerLink playerId={player.id}><TwoLineName name={player.name} /></PlayerLink></PlayerName>
                         </PlayerInfo>
                       )}
                     </Td>

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { PlayerLink } from '@/components/PlayerLink';
+import { PlayerLink, TwoLineName } from '@/components/PlayerLink';
 import { SeasonSelector } from '@/components/SeasonSelector';
 import { AwardsCard } from '@/components/AwardsCard';
 import { useSeasonData } from '@/hooks/useSeasonData';
@@ -462,7 +462,7 @@ export const PlayerStatsPage: React.FC = () => {
                           {getInitials(stat.playerName)}
                         </PlayerAvatar>
                         <div>
-                          <PlayerName className="name"><PlayerLink playerId={stat.playerId}>{stat.playerName}</PlayerLink></PlayerName>
+                          <PlayerName className="name"><PlayerLink playerId={stat.playerId}><TwoLineName name={stat.playerName} /></PlayerLink></PlayerName>
                           <div style={{ fontSize: '12px', color: '#8a8a7c' }}>
                             {stat.gameDaysPlayed} днів
                           </div>
