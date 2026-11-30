@@ -4,6 +4,7 @@ import { useApp } from '@/context/AppContext';
 import { Container, Title, Card, Subtitle, PageHeader, EmptyState } from '@/components/UI';
 import { PlayerLink } from '@/components/PlayerLink';
 import { Duo, getDuos, getPair, winRate } from '@/lib/chemistry';
+import { leagueWinRate } from '@/lib/stats';
 
 const MIN_OPTIONS = [3, 5, 10];
 
@@ -157,9 +158,7 @@ export const ChemistryPage: React.FC = () => {
     .map(s => s.playerId);
 
   // League-wide win rate per appearance, used as the neutral midpoint of the heatmap
-  const allStats = getPlayerStats();
-  const totalMatches = allStats.reduce((sum, st) => sum + st.totalMatches, 0);
-  const baseline = totalMatches > 0 ? allStats.reduce((sum, st) => sum + st.wins, 0) / totalMatches : 0.5;
+  const baseline = leagueWinRate(getPlayerStats());
 
   const renderDuo = (d: Duo) => (
     <DuoRow key={`${d.a}-${d.b}`}>

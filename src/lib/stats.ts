@@ -295,3 +295,9 @@ export const suggestMvp = (gameDay: GameDay): string | undefined => {
   const [best] = computeDayPlayerStats(gameDay);
   return best && best.mvpScore > 0 ? best.playerId : undefined;
 };
+
+/** Share of appearances that ended in a win across the league (neutral "chemistry" level). */
+export const leagueWinRate = (stats: PlayerStats[]): number => {
+  const matches = stats.reduce((sum, s) => sum + s.totalMatches, 0);
+  return matches > 0 ? stats.reduce((sum, s) => sum + s.wins, 0) / matches : 0.5;
+};
