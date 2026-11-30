@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -77,6 +77,19 @@ const Main = styled.main`
   }
 `;
 
+/**
+ * New page -> start at the top. Back/forward (POP) keeps the browser's restored position,
+ * so returning to a long list lands where you left it.
+ */
+const ScrollToTop: React.FC = () => {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname, navigationType]);
+  return null;
+};
+
 // Main application content
 const AppContent: React.FC = () => {
   const { isLoading } = useApp();
@@ -93,6 +106,7 @@ const AppContent: React.FC = () => {
 
   return (
     <BrowserRouter basename="/futsal-league">
+      <ScrollToTop />
       <Navigation />
       <Main>
       <Routes>

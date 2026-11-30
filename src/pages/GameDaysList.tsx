@@ -51,14 +51,14 @@ const Watermark = styled.span`
   }
 `;
 
-const Display = styled.h1`
-  position: relative;
-  margin: 0;
-  font-size: clamp(56px, 11vw, 160px);
-  font-weight: 600;
-  font-style: italic;
-  line-height: 0.9;
-  letter-spacing: -0.02em;
+// Page title for screen readers only (the scoreboard is the visual headline)
+const VisuallyHidden = styled.span`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 `;
 
 const Counters = styled.div`
@@ -185,8 +185,7 @@ export const GameDaysList: React.FC = () => {
     <Container>
       <Hero>
         <Watermark aria-hidden="true">FUTSAL</Watermark>
-        <SectionLabel style={{ position: 'relative', margin: 0 }}>Ліга друзів</SectionLabel>
-        <Display>Ігрові дні</Display>
+        <VisuallyHidden as="h1">Ігрові дні</VisuallyHidden>
 
         {days.length > 0 && (
           <Counters>
