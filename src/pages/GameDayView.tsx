@@ -22,12 +22,12 @@ import { Goal, Match, Player } from '@/types';
 import { computeDayPlayerStats, getPlayerTeamAtTime, sortMatches, suggestMvp } from '@/lib/stats';
 import { ACHIEVEMENTS } from '@/lib/achievements';
 import { analyzeLineups, isLineupComplete } from '@/lib/lineups';
-import { ShareCard } from '@/components/ShareCard';
 import { fmtDayTitle, fmtDaySub, MatchList, MatchRow } from '@/components/Scoreboard';
 import { StandingsTable } from '@/components/StandingsTable';
 import { DayPredictions, PredictionCard, PredictionSoon } from '@/components/Predictions';
 import { isPredictable } from '@/lib/predictions';
-import { shareNodeAsImage } from '@/lib/share';
+import { shareImage } from '@/lib/share';
+import { renderShareImage } from '@/lib/shareCanvas';
 import { newId } from '@/lib/id';
 
 // Animations
@@ -397,7 +397,6 @@ export const GameDayView: React.FC = () => {
   const [goalInputs, setGoalInputs] = useState<GoalInput[]>([]);
   const [editingMatchTimestamp, setEditingMatchTimestamp] = useState<number | null>(null);
 
-  const shareCardRef = useRef<HTMLDivElement>(null);
   // The match form sits below the list: bring it into view when it opens (add or edit)
   const matchFormRef = useRef<HTMLDivElement>(null);
   const [isSharing, setIsSharing] = useState(false);
@@ -663,10 +662,20 @@ export const GameDayView: React.FC = () => {
     updateGameDay(gameDay.id, { finishedAt: finished ? Date.now() : null }).catch(() => {});
 
   const handleShare = async () => {
-    if (!shareCardRef.current) return;
     setIsSharing(true);
     try {
-      await shareNodeAsImage(shareCardRef.current, `futsal-${gameDay.date}.png`, gameDay.name);
+      const blob = await renderShareImage({
+        gameDay,
+        title: fmtDayTitle(gameDay.date),
+        subtitle: fmtDaySub(gameDay.date),
+        standings: stats,
+        dayStats: dayPlayerStats,
+        achievements: dayAchievements,
+        players,
+        teams,
+        footer: `${window.location.host}${import.meta.env.BASE_URL}`.replace(/\/$/, ''),
+      });
+      await shareImage(blob, `futsal-${gameDay.date}.png`, fmtDayTitle(gameDay.date));
     } catch (error) {
       console.error('Share failed:', error);
       alert('Не вдалося створити картинку');
@@ -1114,21 +1123,6 @@ export const GameDayView: React.FC = () => {
           </>
         )}
       </BottomActions>
-
-      {/* Off-screen share card (captured to PNG on demand) */}
-      {gameDay.matches.length > 0 && (
-        <div style={{ position: 'fixed', left: -20000, top: 0, pointerEvents: 'none' }} aria-hidden="true">
-          <ShareCard
-            ref={shareCardRef}
-            gameDay={gameDay}
-            standings={stats}
-            dayStats={dayPlayerStats}
-            achievements={dayAchievements}
-            players={players}
-            teams={teams}
-          />
-        </div>
-      )}
 
       {/* Transfer Modal */}
       {isAdmin && showTransfer && (

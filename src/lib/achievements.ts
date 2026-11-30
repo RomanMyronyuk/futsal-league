@@ -34,13 +34,13 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
   'win-streak-5': { id: 'win-streak-5', icon: '🔥', title: 'У вогні', description: '5 перемог поспіль', repeatable: true },
   'iron-man': { id: 'iron-man', icon: '🦾', title: 'Залізна людина', description: '5 ігрових днів поспіль без пропусків', repeatable: true },
   mvp: { id: 'mvp', icon: '🏅', title: 'MVP дня', description: 'Найкращий гравець ігрового дня', repeatable: true },
-  'goals-10': { id: 'goals-10', icon: '⚽', title: '10 голів', description: 'Забито 10 голів за весь час', repeatable: false },
-  'goals-50': { id: 'goals-50', icon: '💫', title: '50 голів', description: 'Забито 50 голів за весь час', repeatable: false },
-  'goals-100': { id: 'goals-100', icon: '👑', title: '100 голів', description: 'Забито 100 голів за весь час', repeatable: false },
-  'assists-10': { id: 'assists-10', icon: '🤝', title: '10 асистів', description: '10 гольових передач за весь час', repeatable: false },
-  'assists-50': { id: 'assists-50', icon: '🧠', title: '50 асистів', description: '50 гольових передач за весь час', repeatable: false },
-  'matches-50': { id: 'matches-50', icon: '🎽', title: '50 матчів', description: 'Зіграно 50 матчів', repeatable: false },
-  'matches-100': { id: 'matches-100', icon: '🏟️', title: '100 матчів', description: 'Зіграно 100 матчів', repeatable: false },
+  'goals-10': { id: 'goals-10', icon: '⚽', title: '10 голів у лізі', description: 'Забито 10 голів за весь час', repeatable: false },
+  'goals-50': { id: 'goals-50', icon: '💫', title: '50 голів у лізі', description: 'Забито 50 голів за весь час', repeatable: false },
+  'goals-100': { id: 'goals-100', icon: '👑', title: '100 голів у лізі', description: 'Забито 100 голів за весь час', repeatable: false },
+  'assists-10': { id: 'assists-10', icon: '🤝', title: '10 асистів у лізі', description: '10 гольових передач за весь час', repeatable: false },
+  'assists-50': { id: 'assists-50', icon: '🧠', title: '50 асистів у лізі', description: '50 гольових передач за весь час', repeatable: false },
+  'matches-50': { id: 'matches-50', icon: '🎽', title: '50 матчів у лізі', description: 'Зіграно 50 матчів', repeatable: false },
+  'matches-100': { id: 'matches-100', icon: '🏟️', title: '100 матчів у лізі', description: 'Зіграно 100 матчів', repeatable: false },
 };
 
 export interface AchievementEvent {
