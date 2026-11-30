@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 
 // Firebase configuration
@@ -16,8 +16,11 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
-// Initialize Firestore
-export const db = getFirestore(app);
+// Initialize Firestore.
+// ignoreUndefinedProperties: optional fields (e.g. goal.assistPlayerId) may be undefined.
+export const db = initializeFirestore(app, {
+  ignoreUndefinedProperties: true,
+});
 
 // Initialize Firebase Auth
 export const auth = getAuth(app);

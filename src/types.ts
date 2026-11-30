@@ -15,6 +15,7 @@ export interface Goal {
   id: string;
   playerId: string;
   teamId: string;
+  assistPlayerId?: string; // хто віддав передачу (необов'язково)
   minute?: number;
 }
 
@@ -47,6 +48,7 @@ export interface GameDay {
   playerTeamAssignments: PlayerTeamAssignment[];
   matches: Match[];
   isActive: boolean; // чи це поточний активний день
+  mvpPlayerId?: string; // найкращий гравець дня (призначає адмін)
 }
 
 // Статистика команди (за один ігровий день)
@@ -71,6 +73,8 @@ export interface PlayerStats {
   
   // Базові показники
   totalGoals: number;
+  totalAssists: number;
+  goalContributions: number; // голи + асисти
   totalMatches: number;
   gameDaysPlayed: number;
   goalsByTeam: {
@@ -88,12 +92,14 @@ export interface PlayerStats {
   
   // Розраховані коефіцієнти
   goalsPerMatch: number;     // Голів за матч
+  assistsPerMatch: number;   // Асистів за матч
   goalsPerGameDay: number;   // Голів за ігровий день
   winRate: number;           // % перемог
   points: number;            // Очки (3 за перемогу, 1 за нічию)
   pointsPerMatch: number;    // Очків за матч
   goalDifference: number;    // Різниця голів команди
   cleanSheets: number;       // Сухі матчі (0 пропущено)
+  mvpCount: number;          // Скільки разів був MVP дня
 }
 
 

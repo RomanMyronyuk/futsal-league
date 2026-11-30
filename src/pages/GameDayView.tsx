@@ -24,6 +24,7 @@ import {
 } from '@/components/UI';
 import styled, { keyframes } from 'styled-components';
 import { Goal, Match } from '@/types';
+import { newId } from '@/lib/id';
 
 // Animations
 const fadeIn = keyframes`
@@ -554,7 +555,7 @@ export const GameDayView: React.FC = () => {
         team2Id,
         score1,
         score2,
-        goals: goals.map(g => ({ ...g, id: Date.now().toString() + Math.random() })),
+        goals: goals.map(g => ({ ...g, id: newId() })),
       });
     } else {
       await addMatch(gameDay.id, {
@@ -562,7 +563,7 @@ export const GameDayView: React.FC = () => {
         team2Id,
         score1,
         score2,
-        goals: goals.map(g => ({ ...g, id: Date.now().toString() + Math.random() })),
+        goals: goals.map(g => ({ ...g, id: newId() })),
         timestamp: Date.now(),
       });
     }
