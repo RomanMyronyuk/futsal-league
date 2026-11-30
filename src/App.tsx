@@ -56,69 +56,9 @@ const LoadingText = styled.div`
   animation: ${pulse} 1.5s ease-in-out infinite;
 `;
 
-// Connection status indicator
-const ConnectionStatus = styled.div<{ $connected: boolean }>`
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  padding: 10px 18px;
-  border-radius: ${({ theme }) => theme.borderRadius.full};
-  font-size: 13px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  z-index: 1000;
-  transition: all ${({ theme }) => theme.transitions.normal};
-  cursor: default;
-  
-  background: ${({ $connected }) => 
-    $connected 
-      ? 'rgba(34, 197, 94, 0.15)' 
-      : 'rgba(245, 158, 11, 0.15)'};
-  color: ${({ $connected }) => 
-    $connected 
-      ? '#22c55e' 
-      : '#f59e0b'};
-  border: 1px solid ${({ $connected }) => 
-    $connected 
-      ? 'rgba(34, 197, 94, 0.3)' 
-      : 'rgba(245, 158, 11, 0.3)'};
-  backdrop-filter: blur(8px);
-  
-  &:hover {
-    transform: scale(1.02);
-    box-shadow: ${({ $connected }) => 
-      $connected 
-        ? '0 4px 20px rgba(34, 197, 94, 0.2)' 
-        : '0 4px 20px rgba(245, 158, 11, 0.2)'};
-  }
-`;
-
-// Animated status dot
-const StatusDot = styled.span<{ $connected: boolean }>`
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: ${({ $connected }) => 
-    $connected 
-      ? '#22c55e' 
-      : '#f59e0b'};
-  box-shadow: ${({ $connected }) => 
-    $connected 
-      ? '0 0 8px #22c55e' 
-      : '0 0 8px #f59e0b'};
-  animation: ${pulse} 2s ease-in-out infinite;
-`;
-
-// Status icon
-const StatusIcon = styled.span`
-  font-size: 14px;
-`;
-
 // Main application content
 const AppContent: React.FC = () => {
-  const { isLoading, isFirebaseConnected } = useApp();
+  const { isLoading } = useApp();
 
   // Show loading screen while data is being fetched
   if (isLoading) {
@@ -131,35 +71,23 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <>
-      <BrowserRouter basename="/futsal-league">
-        <Navigation />
-        <Routes>
-          <Route path="/" element={<GameDaysList />} />
-          <Route path="/game-day/new" element={<CreateGameDay />} />
-          <Route path="/game-day/:id" element={<GameDayView />} />
-          <Route path="/game-day/:id/edit" element={<CreateGameDay />} />
-          <Route path="/game-day/:id/live" element={<LivePage />} />
-          <Route path="/players" element={<PlayersPage />} />
-          <Route path="/players/:id" element={<PlayerProfilePage />} />
-          <Route path="/teams" element={<TeamsPage />} />
-          <Route path="/stats" element={<PlayerStatsPage />} />
-          <Route path="/chemistry" element={<ChemistryPage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/records" element={<RecordsPage />} />
-        </Routes>
-      </BrowserRouter>
-
-      {/* Connection status badge */}
-      <ConnectionStatus
-        $connected={isFirebaseConnected}
-        title={isFirebaseConnected ? 'Дані синхронізовано' : 'Немає зʼєднання: зміни збережуться і синхронізуються пізніше'}
-      >
-        <StatusDot $connected={isFirebaseConnected} />
-        <StatusIcon>{isFirebaseConnected ? '☁️' : '📴'}</StatusIcon>
-        {isFirebaseConnected ? 'Онлайн' : 'Офлайн'}
-      </ConnectionStatus>
-    </>
+    <BrowserRouter basename="/futsal-league">
+      <Navigation />
+      <Routes>
+        <Route path="/" element={<GameDaysList />} />
+        <Route path="/game-day/new" element={<CreateGameDay />} />
+        <Route path="/game-day/:id" element={<GameDayView />} />
+        <Route path="/game-day/:id/edit" element={<CreateGameDay />} />
+        <Route path="/game-day/:id/live" element={<LivePage />} />
+        <Route path="/players" element={<PlayersPage />} />
+        <Route path="/players/:id" element={<PlayerProfilePage />} />
+        <Route path="/teams" element={<TeamsPage />} />
+        <Route path="/stats" element={<PlayerStatsPage />} />
+        <Route path="/chemistry" element={<ChemistryPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/records" element={<RecordsPage />} />
+      </Routes>
+    </BrowserRouter>
   );
 };
 

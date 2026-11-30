@@ -14,6 +14,10 @@ const Nav = styled.nav`
   top: 0;
   z-index: 100;
   transition: all ${({ theme }) => theme.transitions.normal};
+  /* installed iPhone app draws under the status bar / notch: keep the menu below it */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 `;
 
 const NavContainer = styled.div`

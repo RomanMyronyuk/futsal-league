@@ -659,6 +659,4 @@ const ButtonGroupWide = styled.div`
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* keep the floating connection badge from covering "Скасувати матч" */
-  padding-bottom: 56px;
 `;

@@ -36,6 +36,15 @@ export const GlobalStyles = createGlobalStyle`
 
   html {
     scroll-behavior: smooth;
+    /* no font inflation / zoom on rotate */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* no double-tap zoom (pinch zoom is disabled via the viewport meta tag) */
+  html,
+  body {
+    touch-action: manipulation;
   }
 
   body {
