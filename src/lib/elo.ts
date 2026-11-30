@@ -3,6 +3,10 @@
 // For each match: team rating = average rating of its players. Every player on a team
 // receives the same change: K * marginMultiplier * (actual - expected).
 // Recomputed from the full history every time, so editing old matches self-corrects.
+//
+// Ratings are CENTRED: after every game day the league average is shifted back to 1000.
+// Lineups are often partial (one side unknown), and those matches are not zero-sum, which
+// makes raw ratings drift. Centring keeps the scale readable; order and gaps are unchanged.
 import { GameDay } from '@/types';
 import { getMatchLineups, sortGameDaysChronologically, sortMatches } from './stats';
 
@@ -64,8 +68,17 @@ export const computeElo = (gameDays: GameDay[]): EloResult => {
     return ratings[playerId];
   };
 
+  // Raw league average; an unknown side is treated as an average team
+  const leagueMean = () => {
+    const all = Object.values(ratings);
+    return all.length ? average(all.map(p => p.rating)) : ELO_START;
+  };
+  let offset = 0; // added to raw ratings for display (centring)
+  const peaks: Record<string, number> = {};
+
   sortGameDaysChronologically(gameDays).forEach(day => {
     const startOfDay = new Map<string, number>();
+    const offsetBefore = offset;
 
     sortMatches(day.matches).forEach(match => {
       const { team1, team2 } = getMatchLineups(day, match);
@@ -77,7 +90,8 @@ export const computeElo = (gameDays: GameDay[]): EloResult => {
         if (!startOfDay.has(id)) startOfDay.set(id, get(id).rating);
       });
 
-      const teamRating = (ids: string[]) => (ids.length ? average(ids.map(id => get(id).rating)) : ELO_START);
+      const unknownTeam = leagueMean();
+      const teamRating = (ids: string[]) => (ids.length ? average(ids.map(id => get(id).rating)) : unknownTeam);
       const r1 = teamRating(team1);
       const r2 = teamRating(team2);
       const actual1 = match.score1 > match.score2 ? 1 : match.score1 < match.score2 ? 0 : 0.5;
@@ -90,23 +104,27 @@ export const computeElo = (gameDays: GameDay[]): EloResult => {
         p.rating += k * delta;
         p.matches++;
         p.provisional = p.matches < ELO_PROVISIONAL_MATCHES;
-        p.peak = Math.max(p.peak, p.rating);
       };
       team1.forEach(id => apply(id, delta1));
       team2.forEach(id => apply(id, -delta1));
     });
 
+    if (startOfDay.size === 0) return;
+    offset = ELO_START - leagueMean();
+
     startOfDay.forEach((before, id) => {
       const p = get(id);
-      p.lastChange = p.rating - before;
-      (history[id] ||= []).push({ gameDayId: day.id, date: day.date, rating: p.rating });
+      const shown = p.rating + offset;
+      p.lastChange = shown - (before + offsetBefore);
+      peaks[id] = Math.max(peaks[id] ?? ELO_START, shown);
+      (history[id] ||= []).push({ gameDayId: day.id, date: day.date, rating: shown });
     });
   });
 
-  // Round for display only at the end to avoid drift
+  // Apply the final centring; round for display only at the end
   Object.values(ratings).forEach(p => {
-    p.rating = Math.round(p.rating);
-    p.peak = Math.round(p.peak);
+    p.rating = Math.round(p.rating + offset);
+    p.peak = Math.round(Math.max(peaks[p.playerId] ?? ELO_START, p.rating));
     p.lastChange = Math.round(p.lastChange);
   });
   Object.values(history).forEach(points => points.forEach(pt => (pt.rating = Math.round(pt.rating))));

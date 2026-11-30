@@ -65,6 +65,24 @@ describe('computeElo', () => {
     expect(ratingOf({ ratings, history }, 'unknown')).toBe(ELO_START);
   });
 
+  it('keeps the league average at 1000 even with one-sided lineups', () => {
+    const days = [
+      gameDay('d1', '2026-01-01', assign({ a: 'A', b: 'B', c: 'C' }), [
+        match('A', 3, 'B', 0, 1),
+        match('C', 0, 'X', 2, 2), // only C is known: not zero-sum
+        match('C', 0, 'X', 4, 3),
+      ]),
+      gameDay('d2', '2026-01-08', assign({ a: 'A', c: 'C' }), [match('A', 0, 'X', 1, 1)]),
+    ];
+    const { ratings, history } = computeElo(days);
+    const values = Object.values(ratings).map(r => r.rating);
+    const mean = values.reduce((s, v) => s + v, 0) / values.length;
+    expect(Math.abs(mean - 1000)).toBeLessThanOrEqual(1);
+    // order is still meaningful: the winner of d1 is above the player who lost twice
+    expect(ratings.a.rating).toBeGreaterThan(ratings.c.rating);
+    expect(history.a).toHaveLength(2);
+  });
+
   it('provisional flag clears after enough matches', () => {
     const matches = Array.from({ length: 10 }, (_, i) => match('A', 1, 'B', 1, i));
     const { ratings } = computeElo([gameDay('d1', '2026-01-01', assign({ a: 'A', b: 'B' }), matches)]);
