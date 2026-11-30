@@ -33,25 +33,6 @@ const Hero = styled.section`
   }
 `;
 
-const Watermark = styled.span`
-  position: absolute;
-  left: -12px;
-  top: -60px;
-  font-size: 300px;
-  font-weight: 600;
-  font-style: italic;
-  line-height: 0.8;
-  letter-spacing: -0.04em;
-  color: #151816;
-  white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
-
-  @media (max-width: 900px) {
-    display: none;
-  }
-`;
-
 // Page title for screen readers only (the scoreboard is the visual headline)
 const VisuallyHidden = styled.span`
   position: absolute;
@@ -247,7 +228,6 @@ export const GameDaysList: React.FC = () => {
   return (
     <Container>
       <Hero>
-        <Watermark aria-hidden="true">FUTSAL</Watermark>
         <VisuallyHidden as="h1">Ігрові дні</VisuallyHidden>
 
         {predictDay && (
