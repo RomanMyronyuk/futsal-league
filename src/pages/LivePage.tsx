@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import styled, { css, keyframes } from 'styled-components';
 import { useApp } from '@/context/AppContext';
@@ -18,12 +18,15 @@ import {
   undoLastGoal,
   RotationMode,
   ROTATION_LABELS,
+  crossedSignals,
 } from '@/lib/live';
 import { newId } from '@/lib/id';
+import { playOneMinuteSignal, playTimeUpSignal, unlockAudio } from '@/lib/signals';
 
 const DURATIONS = [5, 6, 7, 8, 10, 12, 15];
 const DURATION_KEY = 'futsal-league:live-duration';
 const ROTATION_KEY = 'futsal-league:live-rotation';
+const SIGNALS_KEY = 'futsal-league:live-signals';
 
 // --- hooks -------------------------------------------------------------------
 
@@ -304,6 +307,47 @@ export const LivePage: React.FC = () => {
   const now = useNow(!!live && live.runningSince !== null);
   useWakeLock(!!live && isAdmin);
 
+  // --- Timer signals (only on the admin's device that runs the match) ---
+  const [signalsOn, setSignalsOnState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIGNALS_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const setSignalsOn = (on: boolean) => {
+    setSignalsOnState(on);
+    if (on) unlockAudio();
+    try {
+      localStorage.setItem(SIGNALS_KEY, on ? 'on' : 'off');
+    } catch {
+      // not remembered, fine
+    }
+  };
+
+  // Browsers allow sound only after a tap: any tap on this page unlocks it
+  useEffect(() => {
+    if (!isAdmin) return;
+    document.addEventListener('pointerdown', unlockAudio);
+    return () => document.removeEventListener('pointerdown', unlockAudio);
+  }, [isAdmin]);
+
+  const remainingMs = live ? live.durationMin * 60000 - liveElapsedMs(live, now) : null;
+  const prevRemaining = useRef<{ startedAt: number; ms: number } | null>(null);
+  useEffect(() => {
+    if (!live || remainingMs === null) {
+      prevRemaining.current = null;
+      return;
+    }
+    const prev = prevRemaining.current;
+    prevRemaining.current = { startedAt: live.startedAt, ms: remainingMs };
+    // first tick of this match on this device: just remember, don't fire
+    if (!prev || prev.startedAt !== live.startedAt || !isAdmin || !signalsOn) return;
+    crossedSignals(prev.ms, remainingMs, live.durationMin).forEach(signal =>
+      signal === 'one-minute' ? playOneMinuteSignal() : playTimeUpSignal()
+    );
+  }, [live, remainingMs, isAdmin, signalsOn]);
+
   const [picker, setPicker] = useState<Picker | null>(null);
   const [busy, setBusy] = useState(false);
   const [rotation, setRotationState] = useState<RotationMode>(() => {
@@ -568,6 +612,14 @@ export const LivePage: React.FC = () => {
                 onClick={() => run(() => updateLiveMatch(gameDay.id, c => c && undoLastGoal(c)))}
               >
                 ↶ Скасувати гол
+              </Button>
+              <Button
+                $variant="ghost"
+                aria-pressed={signalsOn}
+                title="Сигнал за 1 хвилину до кінця і фінальний свисток"
+                onClick={() => setSignalsOn(!signalsOn)}
+              >
+                {signalsOn ? '🔔 Сигнали' : '🔕 Без сигналів'}
               </Button>
             </Controls>
           </>

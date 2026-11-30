@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   addLiveGoal,
+  crossedSignals,
   formatClock,
   goalMinute,
   liveElapsedMs,
@@ -113,5 +114,26 @@ describe('live timer and goals', () => {
     expect(formatClock(0)).toBe('0:00');
     expect(formatClock(425_000)).toBe('7:05');
     expect(formatClock(-23_000)).toBe('0:23');
+  });
+});
+
+describe('crossedSignals', () => {
+  it('fires the one-minute warning once when crossing 60s', () => {
+    expect(crossedSignals(61_000, 59_800, 7)).toEqual(['one-minute']);
+    expect(crossedSignals(59_800, 59_500, 7)).toEqual([]);
+  });
+
+  it('fires time-up when crossing zero', () => {
+    expect(crossedSignals(200, -50, 7)).toEqual(['time-up']);
+    expect(crossedSignals(-50, -300, 7)).toEqual([]);
+  });
+
+  it('a big jump (tab in background) fires only what is still relevant', () => {
+    expect(crossedSignals(90_000, -1_000, 7)).toEqual(['time-up']);
+  });
+
+  it('opening the page mid-match or paused is silent; 1-minute matches skip the warning', () => {
+    expect(crossedSignals(40_000, 40_000, 7)).toEqual([]);
+    expect(crossedSignals(60_500, 59_000, 1)).toEqual([]);
   });
 });

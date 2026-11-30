@@ -195,3 +195,16 @@ export const toMatch = (live: LiveMatch, id: string, gameDayId: string): Match =
   // line-ups (and transfers) are resolved at kick-off time
   timestamp: live.startedAt,
 });
+
+export type TimerSignal = 'one-minute' | 'time-up';
+
+/**
+ * Signals to fire when the countdown moves from `prevRemainingMs` to `remainingMs`.
+ * Only real crossings count, so opening the page mid-match (or after the end) is silent.
+ */
+export const crossedSignals = (prevRemainingMs: number, remainingMs: number, durationMin: number): TimerSignal[] => {
+  const signals: TimerSignal[] = [];
+  if (durationMin > 1 && prevRemainingMs > 60_000 && remainingMs <= 60_000 && remainingMs > 0) signals.push('one-minute');
+  if (prevRemainingMs > 0 && remainingMs <= 0) signals.push('time-up');
+  return signals;
+};
