@@ -121,3 +121,12 @@ export const CrystalIcon: React.FC<IconProps> = p => (
     <path d="M7 20h10M9 16.5l-1 3.5M15 16.5l1 3.5M10 8a2.5 2.5 0 0 1 2-2" />
   </Svg>
 );
+
+export const ShareIcon: React.FC<IconProps> = p => (
+  <Svg {...p}>
+    <circle cx="18" cy="5" r="2.5" />
+    <circle cx="6" cy="12" r="2.5" />
+    <circle cx="18" cy="19" r="2.5" />
+    <path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" />
+  </Svg>
+);

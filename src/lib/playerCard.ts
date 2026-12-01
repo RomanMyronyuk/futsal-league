@@ -32,10 +32,21 @@ export interface CardAttribute {
   detail: string;
 }
 
+export interface CardPosition {
+  /** Card abbreviation: ПІВ */
+  short: string;
+  /** Півот */
+  name: string;
+  /** Головний бомбардир */
+  role: string;
+  /** Півот — головний бомбардир */
+  label: string;
+}
+
 export interface PlayerCardData {
   overall: number;
   tier: CardTier;
-  position: { short: string; label: string };
+  position: CardPosition;
   attributes: CardAttribute[];
   /** Too few matches: numbers are still settling */
   provisional: boolean;
@@ -93,12 +104,19 @@ const scale = (value: number, reference: number[]): number => {
   return pct === null ? NEUTRAL : Math.round(40 + 59 * pct);
 };
 
-const POSITIONS: Partial<Record<AttributeKey, { short: string; label: string }>> = {
-  goals: { short: 'ПІВ', label: 'Півот — головний бомбардир' },
-  attack: { short: 'ФЛГ', label: 'Фланг — з ним команда забиває' },
-  defence: { short: 'ЗАК', label: 'Закріплюючий — надійний у захисті' },
+const position = (short: string, name: string, role: string): CardPosition => ({
+  short,
+  name,
+  role,
+  label: `${name} — ${role.toLowerCase()}`,
+});
+
+const POSITIONS: Partial<Record<AttributeKey, CardPosition>> = {
+  goals: position('ПІВ', 'Півот', 'Головний бомбардир'),
+  attack: position('ФЛГ', 'Фланг', 'З ним команда забиває'),
+  defence: position('ЗАК', 'Закріплюючий', 'Надійний у захисті'),
 };
-const UNIVERSAL = { short: 'УНІ', label: 'Універсал' };
+const UNIVERSAL = position('УНІ', 'Універсал', 'Грає по всьому полю');
 
 export const tierFor = (overall: number): CardTier => (overall >= 80 ? 'gold' : overall >= 68 ? 'silver' : 'bronze');
 
@@ -131,12 +149,12 @@ export const computePlayerCard = (
   // Position: the strongest of the three "role" attributes (ties: goals, then attack);
   // a universal player is not strong in any of them
   const roles = attributes.filter(a => POSITIONS[a.key]).sort((a, b) => b.value - a.value);
-  const position = roles[0].value >= 60 ? POSITIONS[roles[0].key]! : UNIVERSAL;
+  const pos = roles[0].value >= 60 ? POSITIONS[roles[0].key]! : UNIVERSAL;
 
   return {
     overall,
     tier: tierFor(overall),
-    position,
+    position: pos,
     attributes,
     provisional: me.totalMatches < CARD_MIN_MATCHES,
   };

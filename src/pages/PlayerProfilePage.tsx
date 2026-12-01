@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useApp } from '@/context/AppContext';
@@ -15,6 +15,7 @@ import {
   Tr,
 } from '@/components/UI';
 import { PlayerLink } from '@/components/PlayerLink';
+import { ShareIcon } from '@/components/Icons';
 import { RatingChart } from '@/components/charts/RatingChart';
 import { ContributionsChart, DayContribution } from '@/components/charts/ContributionsChart';
 import { computeDayPlayerStats, getAppearances, sortGameDaysChronologically } from '@/lib/stats';
@@ -25,115 +26,279 @@ import { computePlayerCard } from '@/lib/playerCard';
 import { PlayerCard } from '@/components/PlayerCard';
 import { computeLeaderboard } from '@/lib/predictions';
 import { useAllPredictions } from '@/hooks/usePredictions';
+import { renderCardImage } from '@/lib/cardCanvas';
+import { shareImage } from '@/lib/share';
 
 const MIN_PAIR_MATCHES = 3;
 
-const Hero = styled(Card)`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.lg};
-  flex-wrap: wrap;
-  background: ${({ theme }) => theme.colors.gradients.hero}, ${({ theme }) => theme.colors.surface};
-`;
+const MOBILE = '@media (max-width: 760px)';
 
-const Avatar = styled.div`
-  width: 72px;
-  height: 72px;
-  border-radius: ${({ theme }) => theme.borderRadius.full};
-  background: ${({ theme }) => theme.colors.secondary};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 26px;
-  font-weight: 800;
-  color: ${({ theme }) => theme.colors.text.primary};
-  font-style: italic;
-  text-transform: uppercase;
-  flex-shrink: 0;
+// Desktop: card on the left, everything else on the right; the share button sits under the card.
+// Phones: one centred column, share button last.
+const Hero = styled(Card)`
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'card body'
+    'share body';
+  grid-template-rows: auto 1fr;
+  column-gap: ${({ theme }) => theme.spacing.xl};
+  row-gap: ${({ theme }) => theme.spacing.md};
+  background: ${({ theme }) => theme.colors.gradients.hero}, ${({ theme }) => theme.colors.surface};
+
+  ${MOBILE} {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'card' 'body' 'share';
+    grid-template-rows: auto;
+    row-gap: ${({ theme }) => theme.spacing.lg};
+  }
 `;
 
 const CardSlot = styled.div`
-  @media (max-width: 600px) {
-    width: 100%;
-    display: flex;
+  grid-area: card;
+  display: flex;
+  justify-content: center;
+`;
+
+const ShareSlot = styled.div`
+  grid-area: share;
+  display: flex;
+  justify-content: center;
+  align-self: start;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+`;
+
+const HeroBody = styled.div`
+  grid-area: body;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+`;
+
+const HeroHead = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: ${({ theme }) => theme.spacing.lg};
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+
+  .who {
+    min-width: 0;
+  }
+
+  ${MOBILE} {
     justify-content: center;
+    text-align: center;
+    margin-bottom: ${({ theme }) => theme.spacing.md};
   }
 `;
 
 const HeroName = styled.h1`
-  font-size: 28px;
-  margin-bottom: 4px;
+  font-size: 34px;
+  line-height: 1.1;
+  margin-bottom: 12px;
+
+  ${MOBILE} {
+    font-size: 26px;
+  }
 `;
 
-const HeroMeta = styled.div`
-  color: ${({ theme }) => theme.colors.text.secondary};
-  font-size: 14px;
+const Chips = styled.div`
   display: flex;
-  gap: 12px;
   flex-wrap: wrap;
+  gap: 8px;
+
+  ${MOBILE} {
+    justify-content: center;
+  }
 `;
 
-const RatingBig = styled.div`
-  margin-left: auto;
+const Chip = styled.span`
+  padding: 6px 12px;
+  border-radius: ${({ theme }) => theme.borderRadius.md};
+  background: ${({ theme }) => theme.colors.secondary};
+  border: 1px solid ${({ theme }) => theme.colors.borderLight};
+  font-size: 14px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.text.muted};
+`;
+
+const Change = styled.span<{ $up: boolean }>`
+  margin-left: 8px;
+  font-size: 0.45em;
+  font-weight: 700;
+  font-style: normal;
+  vertical-align: 0.6em;
+  color: ${({ $up, theme }) => ($up ? theme.colors.success : theme.colors.error)};
+`;
+
+const RatingBox = styled.div`
   text-align: right;
+  flex-shrink: 0;
 
   .value {
     font-family: ${({ theme }) => theme.typography.heading};
-    font-size: 40px;
-    font-weight: 800;
+    font-size: 52px;
+    font-weight: 700;
+    font-style: italic;
     line-height: 1;
+    white-space: nowrap;
   }
-  .label {
-    font-size: 12px;
+  .meta {
+    font-size: 14px;
     color: ${({ theme }) => theme.colors.text.secondary};
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    margin-top: 4px;
   }
 
-  @media (max-width: 600px) {
-    margin-left: 0;
-    text-align: left;
+  ${MOBILE} {
+    display: none;
   }
 `;
 
-const Tiles = styled.div`
+const RatingStrip = styled.div`
+  display: none;
+
+  ${MOBILE} {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: ${({ theme }) => theme.colors.border};
+    gap: 1px;
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    border-radius: ${({ theme }) => theme.borderRadius.lg};
+    overflow: hidden;
+    margin-bottom: ${({ theme }) => theme.spacing.md};
+
+    > div {
+      background: ${({ theme }) => theme.colors.backgroundSecondary};
+      padding: 14px 8px;
+      text-align: center;
+    }
+    .value {
+      font-family: ${({ theme }) => theme.typography.heading};
+      font-size: 24px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .label {
+      font-size: 12px;
+      color: ${({ theme }) => theme.colors.text.secondary};
+      margin-top: 2px;
+    }
+  }
+`;
+
+const GroupLabel = styled.div`
+  font-size: 13px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.text.secondary};
+  margin: 0 0 8px;
+
+  & ~ & {
+    margin-top: ${({ theme }) => theme.spacing.md};
+  }
+`;
+
+// Desktop: one joined strip with hairline dividers. Phones: 2x2 separate tiles.
+const StatGroup = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: ${({ theme }) => theme.spacing.md};
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
-`;
-
-const Tile = styled.div`
-  background: ${({ theme }) => theme.colors.surface};
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 1px;
+  background: ${({ theme }) => theme.colors.border};
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: ${({ theme }) => theme.borderRadius.lg};
-  padding: ${({ theme }) => theme.spacing.md};
-  text-align: center;
+  overflow: hidden;
+
+  ${MOBILE} {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    background: none;
+    border: none;
+    border-radius: 0;
+  }
+`;
+
+const Stat = styled.div<{ $only?: 'desk' | 'mob' }>`
+  background: ${({ theme }) => theme.colors.backgroundSecondary};
+  padding: 14px 18px;
+  display: ${({ $only }) => ($only === 'mob' ? 'none' : 'block')};
 
   .value {
     font-family: ${({ theme }) => theme.typography.heading};
-    font-size: 26px;
-    font-weight: 800;
+    font-size: 28px;
+    font-weight: 700;
     line-height: 1.1;
+    font-variant-numeric: tabular-nums;
   }
   .label {
-    font-size: 11px;
+    font-size: 13px;
     color: ${({ theme }) => theme.colors.text.secondary};
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-top: 4px;
+    margin-top: 2px;
+  }
+
+  ${MOBILE} {
+    display: ${({ $only }) => ($only === 'desk' ? 'none' : 'block')};
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    border-radius: ${({ theme }) => theme.borderRadius.lg};
+  }
+`;
+
+const FormLine = styled.div`
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: 'title dots summary';
+  align-items: center;
+  gap: 14px;
+  margin-top: ${({ theme }) => theme.spacing.lg};
+
+  .title {
+    grid-area: title;
+    font-size: 15px;
+    font-weight: 600;
+    color: ${({ theme }) => theme.colors.text.secondary};
+  }
+  .title .mob {
+    display: none;
+  }
+  .summary {
+    grid-area: summary;
+    font-size: 14px;
+    color: ${({ theme }) => theme.colors.text.secondary};
+    white-space: nowrap;
+  }
+
+  ${MOBILE} {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'title summary' 'dots dots';
+    gap: 10px;
+
+    .title .mob {
+      display: inline;
+    }
   }
 `;
 
 const FormRow = styled.div`
+  grid-area: dots;
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+
+  ${MOBILE} {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+  }
 `;
 
 const FormDot = styled.span<{ $r: 'W' | 'D' | 'L' }>`
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 8px;
   display: inline-flex;
   align-items: center;
@@ -143,6 +308,27 @@ const FormDot = styled.span<{ $r: 'W' | 'D' | 'L' }>`
   color: #0e100f;
   background: ${({ $r, theme }) =>
     $r === 'W' ? theme.colors.success : $r === 'L' ? theme.colors.error : theme.colors.text.disabled};
+
+  ${MOBILE} {
+    width: auto;
+    height: auto;
+    aspect-ratio: 1;
+  }
+`;
+
+const Avatar = styled.div`
+  width: 96px;
+  height: 96px;
+  border-radius: ${({ theme }) => theme.borderRadius.full};
+  background: ${({ theme }) => theme.colors.secondary};
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  font-weight: 800;
+  color: ${({ theme }) => theme.colors.text.primary};
+  font-style: italic;
+  text-transform: uppercase;
 `;
 
 const Grid2 = styled.div`
@@ -226,6 +412,7 @@ const recordText = (r: Record3) => `${r.wins}В ${r.draws}Н ${r.losses}П`;
 export const PlayerProfilePage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [isSharing, setIsSharing] = useState(false);
   const { players, teams, gameDays, elo, chemistry, achievementEvents, getPlayerStats } = useApp();
   const { byDay: predictionsByDay } = useAllPredictions(gameDays);
   const forecaster = useMemo(
@@ -300,6 +487,41 @@ export const PlayerProfilePage: React.FC = () => {
     );
   }
 
+  const ratingValue = rating?.rating ?? ELO_START;
+  const peak = rating?.peak ?? ELO_START;
+  const ratingChange =
+    rating && rating.lastChange !== 0 ? (
+      <Change $up={rating.lastChange > 0}>
+        {rating.lastChange > 0 ? `▲${rating.lastChange}` : `▼${-rating.lastChange}`}
+      </Change>
+    ) : null;
+  const formSummary = lastForm.reduce(
+    (acc, a) => ({ ...acc, [a.result]: acc[a.result] + 1 }),
+    { W: 0, D: 0, L: 0 } as Record<'W' | 'D' | 'L', number>
+  );
+
+  const handleShareCard = async () => {
+    if (!card) return;
+    setIsSharing(true);
+    try {
+      const blob = await renderCardImage({
+        name: player.name,
+        card,
+        teamColor: mainTeamColor,
+        statsLine: stats
+          ? `${stats.totalGoals} гол. · ${stats.totalMatches} матч. · ${stats.winRate}% перемог`
+          : '',
+        footer: `${window.location.host}${import.meta.env.BASE_URL}`.replace(/\/$/, ''),
+      });
+      await shareImage(blob, `futsal-${player.name.replace(/\s+/g, '-')}.png`, player.name);
+    } catch (error) {
+      console.error('Share failed:', error);
+      alert('Не вдалося створити картинку');
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   const renderPair = (p: PairView, kind: 'together' | 'against') => {
     const r = p[kind];
     const rate = winRate(r);
@@ -324,66 +546,118 @@ export const PlayerProfilePage: React.FC = () => {
   return (
     <Container>
       <Hero>
-        {card ? (
-          <CardSlot>
+        <CardSlot>
+          {card ? (
             <PlayerCard name={player.name} card={card} teamColor={mainTeamColor} />
-          </CardSlot>
-        ) : (
-          <Avatar>{initials(player.name)}</Avatar>
+          ) : (
+            <Avatar>{initials(player.name)}</Avatar>
+          )}
+        </CardSlot>
+
+        <HeroBody>
+          <HeroHead>
+            <div className="who">
+              <HeroName>{player.name}</HeroName>
+              {(card || forecaster) && (
+                <Chips>
+                  {card && <Chip title={card.position.label}>{card.position.name}</Chip>}
+                  {card && <Chip>{card.position.role}</Chip>}
+                  {forecaster && (
+                    <Chip title={`${forecaster.winnerHits} з ${forecaster.predictions} переможців вгадано`}>
+                      🔮 {forecaster.points} оч. за прогнози
+                    </Chip>
+                  )}
+                </Chips>
+              )}
+            </div>
+            <RatingBox>
+              <div className="value">
+                {ratingValue}
+                {ratingChange}
+              </div>
+              <div className="meta">
+                Рейтинг{rating?.provisional ? ' · калібрування' : ''}
+                {rank && ` · #${rank.place} з ${rank.of}`}
+              </div>
+              <div className="meta">Пік {peak}</div>
+            </RatingBox>
+          </HeroHead>
+
+          {/* Phones: rating as three cells */}
+          <RatingStrip>
+            <div>
+              <div className="value">
+                {ratingValue}
+                {ratingChange}
+              </div>
+              <div className="label">Рейтинг{rating?.provisional ? ' · калібр.' : ''}</div>
+            </div>
+            <div>
+              <div className="value">{rank ? `#${rank.place}` : '—'}</div>
+              <div className="label">{rank ? `з ${rank.of} у лізі` : 'у лізі'}</div>
+            </div>
+            <div>
+              <div className="value">{peak}</div>
+              <div className="label">Пік</div>
+            </div>
+          </RatingStrip>
+
+          {stats && stats.totalMatches > 0 && (
+            <>
+              <GroupLabel>Особиста результативність</GroupLabel>
+              <StatGroup>
+                <Stat><div className="value">{stats.totalGoals}</div><div className="label">Голи</div></Stat>
+                <Stat $only="desk"><div className="value">{stats.totalAssists}</div><div className="label">Асисти</div></Stat>
+                <Stat $only="mob"><div className="value">{stats.goalsPerMatch.toFixed(2)}</div><div className="label">Голів за матч</div></Stat>
+                <Stat $only="desk"><div className="value">{stats.goalContributions}</div><div className="label">Гол + пас</div></Stat>
+                <Stat><div className="value">{stats.gameDaysPlayed}</div><div className="label">Ігрові дні</div></Stat>
+                <Stat $only="mob"><div className="value">{stats.mvpCount}</div><div className="label">MVP</div></Stat>
+              </StatGroup>
+
+              <GroupLabel>Командні результати</GroupLabel>
+              <StatGroup>
+                <Stat><div className="value">{stats.totalMatches}</div><div className="label">Матчі</div></Stat>
+                <Stat><div className="value">{stats.winRate}%</div><div className="label">Перемоги</div></Stat>
+                <Stat><div className="value">{stats.pointsPerMatch.toFixed(2)}</div><div className="label">Очок за матч</div></Stat>
+                <Stat><div className="value">{stats.cleanSheets}</div><div className="label">Сухі матчі</div></Stat>
+              </StatGroup>
+
+              {lastForm.length > 0 && (
+                <FormLine>
+                  <span className="title">
+                    Форма<span className="mob">, останні {lastForm.length}</span>
+                  </span>
+                  <FormRow>
+                    {lastForm.map(a => (
+                      <FormDot
+                        key={`${a.match.id}`}
+                        $r={a.result}
+                        title={`${fmtDate(a.gameDay.date)}: ${team(a.teamId)?.name ?? '?'} ${a.goalsFor}:${a.goalsAgainst} ${team(a.opponentTeamId)?.name ?? '?'}`}
+                      >
+                        {a.result === 'W' ? 'В' : a.result === 'L' ? 'П' : 'Н'}
+                      </FormDot>
+                    ))}
+                  </FormRow>
+                  <span className="summary">
+                    {formSummary.W} В · {formSummary.D} Н · {formSummary.L} П
+                  </span>
+                </FormLine>
+              )}
+            </>
+          )}
+        </HeroBody>
+
+        {card && (
+          <ShareSlot>
+            <Button $variant="ghost" onClick={handleShareCard} disabled={isSharing}>
+              <ShareIcon /> {isSharing ? 'Готуємо картинку…' : 'Поділитися карткою'}
+            </Button>
+          </ShareSlot>
         )}
-        <div>
-          <HeroName>{player.name}</HeroName>
-          <HeroMeta>
-            {stats && <span>📅 {stats.gameDaysPlayed} ігрових днів</span>}
-            {rank && <span>🏆 #{rank.place} з {rank.of} у рейтингу</span>}
-            {stats && stats.mvpCount > 0 && <span>🏅 MVP ×{stats.mvpCount}</span>}
-          </HeroMeta>
-        </div>
-        <RatingBig>
-          <div className="value">{rating?.rating ?? ELO_START}</div>
-          <div className="label">
-            ⭐ Рейтинг{rating?.provisional ? ' · калібрування' : ''}
-            {rating && rating.lastChange !== 0 && (
-              <> · {rating.lastChange > 0 ? `▲${rating.lastChange}` : `▼${-rating.lastChange}`}</>
-            )}
-          </div>
-        </RatingBig>
       </Hero>
 
       {stats && stats.totalMatches > 0 ? (
         <>
-          <Tiles>
-            <Tile><div className="value">{stats.totalMatches}</div><div className="label">Матчів</div></Tile>
-            <Tile><div className="value">{stats.totalGoals}</div><div className="label">Голів</div></Tile>
-            <Tile><div className="value">{stats.totalAssists}</div><div className="label">Асистів</div></Tile>
-            {forecaster && (
-              <Tile title={`${forecaster.winnerHits} з ${forecaster.predictions} переможців вгадано`}>
-                <div className="value">{forecaster.points}</div>
-                <div className="label">Очок за прогнози</div>
-              </Tile>
-            )}
-            <Tile><div className="value">{stats.goalContributions}</div><div className="label">Гол+пас</div></Tile>
-            <Tile><div className="value">{stats.winRate}%</div><div className="label">Перемог</div></Tile>
-            <Tile><div className="value">{stats.pointsPerMatch.toFixed(2)}</div><div className="label">Очок/матч</div></Tile>
-            <Tile><div className="value">{stats.cleanSheets}</div><div className="label">Сухих</div></Tile>
-            <Tile><div className="value">{rating?.peak ?? ELO_START}</div><div className="label">Пік рейтингу</div></Tile>
-          </Tiles>
-
-          <Card>
-            <Subtitle>Форма (останні {lastForm.length})</Subtitle>
-            <FormRow>
-              {lastForm.map(a => (
-                <FormDot
-                  key={`${a.match.id}`}
-                  $r={a.result}
-                  title={`${fmtDate(a.gameDay.date)}: ${team(a.teamId)?.name ?? '?'} ${a.goalsFor}:${a.goalsAgainst} ${team(a.opponentTeamId)?.name ?? '?'}`}
-                >
-                  {a.result === 'W' ? 'В' : a.result === 'L' ? 'П' : 'Н'}
-                </FormDot>
-              ))}
-            </FormRow>
-          </Card>
-
           <Grid2>
             <Card>
               <Subtitle>⭐ Рейтинг</Subtitle>

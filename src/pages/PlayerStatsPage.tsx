@@ -7,6 +7,7 @@ import { useSeasonData } from '@/hooks/useSeasonData';
 import { computeAwards } from '@/lib/seasons';
 import { computeDayPlayerStats, sortGameDaysChronologically } from '@/lib/stats';
 import { RatingRaceChart } from '@/components/charts/RatingRaceChart';
+import { GoalsRaceChart } from '@/components/charts/GoalsRaceChart';
 import { ContributionsChart } from '@/components/charts/ContributionsChart';
 import { ResultsBarsChart } from '@/components/charts/ResultsBarsChart';
 import { ImpactScatterChart } from '@/components/charts/ImpactScatterChart';
@@ -372,6 +373,11 @@ export const PlayerStatsPage: React.FC = () => {
     .sort((a, b) => b.rating - a.rating)
     .slice(0, 5)
     .map(r => r.playerId);
+  const topScorers = [...activePlayerStats]
+    .filter(st => st.totalGoals > 0)
+    .sort((a, b) => b.totalGoals - a.totalGoals || a.totalMatches - b.totalMatches)
+    .slice(0, 5)
+    .map(st => st.playerId);
   const chartPlayers = activePlayerStats.filter(st => st.totalMatches >= CHART_MIN_MATCHES);
   const leagueDays = sortGameDaysChronologically(seasonGameDays)
     .filter(d => d.matches.length > 0)
@@ -459,9 +465,15 @@ export const PlayerStatsPage: React.FC = () => {
                 <RatingRaceChart elo={elo} playerIds={topRated} playerName={playerName} />
               </>
             )}
+            {viewMode === 'goals' && topScorers.length > 1 && leagueDays.length > 1 && (
+              <>
+                <ChartTitle>Гонка бомбардирів: голи топ-{topScorers.length} наростаючим підсумком</ChartTitle>
+                <GoalsRaceChart gameDays={seasonGameDays} playerIds={topScorers} playerName={playerName} />
+              </>
+            )}
             {viewMode === 'goals' && leagueDays.length > 1 && (
               <>
-                <ChartTitle>Голи та асисти ліги по ігрових днях</ChartTitle>
+                <ChartTitle style={{ marginTop: topScorers.length > 1 ? 24 : 0 }}>Голи та асисти ліги по ігрових днях</ChartTitle>
                 <ContributionsChart days={leagueDays} />
               </>
             )}

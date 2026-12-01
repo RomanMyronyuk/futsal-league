@@ -1,42 +1,45 @@
 // Collectible player card (gold / silver / bronze by overall rating).
-import React from 'react';
-import styled, { css, keyframes } from 'styled-components';
+import React, { useEffect, useRef } from 'react';
+import styled, { css } from 'styled-components';
 import { CardTier, PlayerCardData } from '@/lib/playerCard';
+import { CARD_OUTLINE, CARD_STOP_AT, CARD_TIERS } from '@/lib/cardTiers';
 
-const TIERS: Record<CardTier, { bg: string; ink: string; soft: string; label: string }> = {
-  gold: {
-    bg: 'linear-gradient(155deg, #fbeeb8 0%, #e8c86e 28%, #f7e3a0 46%, #caa24a 70%, #f0d88f 100%)',
-    ink: '#3a2a0c',
-    soft: 'rgba(58, 42, 12, 0.14)',
-    label: 'Золота картка',
-  },
-  silver: {
-    bg: 'linear-gradient(155deg, #f4f6f8 0%, #c9cfd6 30%, #eef1f4 48%, #a3abb4 72%, #dde2e7 100%)',
-    ink: '#23272c',
-    soft: 'rgba(35, 39, 44, 0.12)',
-    label: 'Срібна картка',
-  },
-  bronze: {
-    bg: 'linear-gradient(155deg, #f1cfa8 0%, #c98a55 30%, #e8b98a 48%, #9c5f33 72%, #d9a273 100%)',
-    ink: '#36200f',
-    soft: 'rgba(54, 32, 15, 0.14)',
-    label: 'Бронзова картка',
-  },
-};
+const TIERS = Object.fromEntries(
+  (Object.keys(CARD_TIERS) as CardTier[]).map(tier => {
+    const t = CARD_TIERS[tier];
+    const stops = t.stops.map((c, i) => `${c} ${CARD_STOP_AT[i] * 100}%`).join(', ');
+    return [tier, { ...t, bg: `linear-gradient(155deg, ${stops})` }];
+  })
+) as Record<CardTier, (typeof CARD_TIERS)[CardTier] & { bg: string }>;
 
 // Shield outline: notched shoulders at the top, pointed bottom
-const SHAPE =
-  'polygon(0 9%, 7% 9%, 12% 3.5%, 33% 3.5%, 38% 0, 62% 0, 67% 3.5%, 88% 3.5%, 93% 9%, 100% 9%, 100% 87%, 50% 100%, 0 87%)';
+const SHAPE = `polygon(${CARD_OUTLINE.map(([x, y]) => `${x * 100}% ${y * 100}%`).join(', ')})`;
 
-const shine = keyframes`
-  from { transform: translateX(-120%) rotate(25deg); }
-  to { transform: translateX(420%) rotate(25deg); }
-`;
+const TILT_MAX = 14; // degrees
+const HOVER_SCALE = 1.04;
 
+// Perspective + drop shadow that moves against the tilt
 const Outer = styled.div`
   width: 240px;
   flex-shrink: 0;
-  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45));
+  perspective: 900px;
+`;
+
+// Rotated by the pointer. Custom properties (set from JS every frame):
+// --rx/--ry tilt in deg, --px/--py light position in %, --hyp 0..1 distance from centre, --s scale
+const Tilt = styled.div`
+  --rx: 0deg;
+  --ry: 0deg;
+  --px: 50%;
+  --py: 50%;
+  --hyp: 0;
+  --s: 1;
+  transform: rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--s));
+  transform-style: preserve-3d;
+  will-change: transform;
+  touch-action: pan-y; /* vertical swipes still scroll the page */
+  filter: drop-shadow(calc(var(--ry) * -0.8) calc(14px + var(--rx) * 0.8) 26px rgba(0, 0, 0, 0.5));
+  cursor: grab;
 `;
 
 const Shape = styled.div<{ $tier: CardTier }>`
@@ -53,32 +56,67 @@ const Shape = styled.div<{ $tier: CardTier }>`
     content: '';
     position: absolute;
     inset: 0;
-    background: repeating-linear-gradient(
-      125deg,
-      transparent 0 22px,
-      ${({ $tier }) => TIERS[$tier].soft} 22px 24px
-    );
+    background: repeating-linear-gradient(125deg, transparent 0 22px, ${({ $tier }) => TIERS[$tier].soft} 22px 24px);
     opacity: 0.6;
   }
+`;
 
-  /* one slow light sweep */
-  &::after {
-    content: '';
-    position: absolute;
-    top: -20%;
-    left: 0;
-    width: 35%;
-    height: 140%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-    animation: ${shine} 1.6s ease-out 0.3s 1 both;
-    pointer-events: none;
-  }
+// Holographic layers drawn over the whole card, like a real foil print
+const Layer = styled.div`
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+`;
 
-  @media (prefers-reduced-motion: reduce) {
-    &::after {
-      display: none;
-    }
-  }
+/** Rainbow foil bands that slide with the light */
+const Foil = styled(Layer)<{ $tier: CardTier }>`
+  background-image: repeating-linear-gradient(
+    115deg,
+    hsl(0, 85%, 62%) 0%,
+    hsl(45, 90%, 60%) 7%,
+    hsl(110, 70%, 58%) 14%,
+    hsl(185, 80%, 58%) 21%,
+    hsl(240, 75%, 66%) 28%,
+    hsl(300, 75%, 64%) 35%,
+    hsl(360, 85%, 62%) 42%
+  );
+  background-size: 260% 260%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.8) contrast(1.3) saturate(1.4);
+  /* the rainbow shows where the light hits, the metal stays visible elsewhere */
+  mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0, 0, 0, 0.35) 45%, transparent 80%);
+  -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0, 0, 0, 0.35) 45%, transparent 80%);
+  opacity: calc(${({ $tier }) => ($tier === 'gold' ? 0.6 : $tier === 'silver' ? 0.66 : 0.52)} + var(--hyp) * 0.35);
+`;
+
+/** Glitter: two dot grids moving at different speeds (parallax sparkle) */
+const Sparkle = styled(Layer)`
+  background-image:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.9) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle at 70% 60%, rgba(255, 255, 255, 0.75) 0 0.5px, transparent 1px);
+  background-size:
+    9px 11px,
+    13px 7px;
+  background-position:
+    calc(var(--px) * 0.4) calc(var(--py) * 0.4),
+    calc(var(--px) * -0.25) calc(var(--py) * -0.25);
+  mix-blend-mode: color-dodge;
+  mask-image: radial-gradient(circle at var(--px) var(--py), #000 0%, transparent 55%);
+  -webkit-mask-image: radial-gradient(circle at var(--px) var(--py), #000 0%, transparent 55%);
+  opacity: calc(0.4 + var(--hyp) * 0.6);
+`;
+
+/** Specular glare that follows the light */
+const Glare = styled(Layer)`
+  background: radial-gradient(
+    farthest-corner circle at var(--px) var(--py),
+    rgba(255, 255, 255, 0.7) 0%,
+    rgba(255, 255, 255, 0.18) 28%,
+    rgba(0, 0, 0, 0.18) 90%
+  );
+  mix-blend-mode: overlay;
+  opacity: calc(0.45 + var(--hyp) * 0.4);
 `;
 
 const Inner = styled.div`
@@ -247,7 +285,15 @@ const Silhouette = () => (
 );
 
 const Ball = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    aria-hidden="true"
+  >
     <circle cx="12" cy="12" r="9" />
     <path d="M12 7.5l3.5 2.5-1.3 4h-4.4l-1.3-4z" fill="currentColor" />
   </svg>
@@ -261,6 +307,91 @@ const initials = (name: string) =>
     .join('')
     .slice(0, 2);
 
+/**
+ * Pointer-driven tilt with a soft spring, plus a slow idle drift when nobody is touching the
+ * card (that is what phones see). Writes CSS custom properties directly: no React re-renders.
+ */
+const useHoloTilt = () => {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const set = (x: number, y: number, s: number) => {
+      const dx = x - 0.5;
+      const dy = y - 0.5;
+      el.style.setProperty('--ry', `${(dx * 2 * TILT_MAX).toFixed(2)}deg`);
+      el.style.setProperty('--rx', `${(-dy * 2 * TILT_MAX).toFixed(2)}deg`);
+      el.style.setProperty('--px', `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty('--py', `${(y * 100).toFixed(1)}%`);
+      el.style.setProperty('--hyp', Math.min(1, Math.hypot(dx, dy) * 2).toFixed(3));
+      el.style.setProperty('--s', s.toFixed(3));
+    };
+    if (reduced) {
+      // Still shows the foil, lit from the top left, without motion
+      set(0.35, 0.3, 1);
+      return;
+    }
+
+    const cur = { x: 0.5, y: 0.5, s: 1 };
+    const target = { x: 0.5, y: 0.5 };
+    let active = false;
+    let visible = true;
+    let frame = 0;
+    const t0 = performance.now();
+
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      if (!visible) return;
+      if (!active) {
+        const t = (now - t0) / 1000;
+        target.x = 0.5 + 0.2 * Math.sin(t * 0.7);
+        target.y = 0.5 + 0.14 * Math.cos(t * 0.53);
+      }
+      const k = active ? 0.16 : 0.05;
+      cur.x += (target.x - cur.x) * k;
+      cur.y += (target.y - cur.y) * k;
+      cur.s += ((active ? HOVER_SCALE : 1) - cur.s) * 0.12;
+      set(cur.x, cur.y, cur.s);
+    };
+    frame = requestAnimationFrame(tick);
+
+    const point = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      target.x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      target.y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      active = true;
+    };
+    const leave = () => {
+      active = false;
+    };
+    el.addEventListener('pointermove', point);
+    el.addEventListener('pointerdown', point);
+    el.addEventListener('pointerleave', leave);
+    el.addEventListener('pointercancel', leave);
+    // a tap or drag on a touch screen ends when the finger lifts
+    const up = (e: PointerEvent) => e.pointerType !== 'mouse' && leave();
+    el.addEventListener('pointerup', up);
+
+    // Pause the loop while the card is off screen
+    const io = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting));
+    io.observe(el);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      io.disconnect();
+      el.removeEventListener('pointermove', point);
+      el.removeEventListener('pointerdown', point);
+      el.removeEventListener('pointerleave', leave);
+      el.removeEventListener('pointercancel', leave);
+      el.removeEventListener('pointerup', up);
+    };
+  }, []);
+
+  return ref;
+};
+
 interface Props {
   name: string;
   card: PlayerCardData;
@@ -269,6 +400,7 @@ interface Props {
 }
 
 export const PlayerCard: React.FC<Props> = ({ name, card, teamColor }) => {
+  const tiltRef = useHoloTilt();
   const left = card.attributes.slice(0, 3);
   const right = card.attributes.slice(3);
   const attr = (a: PlayerCardData['attributes'][number]) => (
@@ -282,44 +414,47 @@ export const PlayerCard: React.FC<Props> = ({ name, card, teamColor }) => {
 
   return (
     <Outer>
-      <Shape
-        $tier={card.tier}
-        role="img"
-        aria-label={`${TIERS[card.tier].label} ${name}: загальний ${card.overall}, ${card.position.label}. ${card.attributes
-          .map(a => `${a.label} ${a.value}`)
-          .join(', ')}`}
-      >
-        <Inner>
-          <Top>
-            <Side>
-              <div className="ovr">{card.overall}</div>
-              <div className="pos" title={card.position.label}>
-                {card.position.short}
-              </div>
-              <div className="rule" />
-              {teamColor ? <Bib $color={teamColor} title="Найчастіша команда" /> : <Crest>FL</Crest>}
-              <div className="rule" />
-              <Crest title="Futsal League">FL</Crest>
-            </Side>
-            <Portrait>
-              <Silhouette />
-              <span className="initials">{initials(name)}</span>
-            </Portrait>
-          </Top>
-          <Name title={name}>{display}</Name>
-          <Attrs>
-            <div className="col">{left.map(attr)}</div>
-            <div className="sep" />
-            <div className="col">{right.map(attr)}</div>
-          </Attrs>
-          <Foot>
-            <Ball />
-          </Foot>
-        </Inner>
-      </Shape>
-      <Note $muted={card.provisional}>
-        {card.provisional ? 'Мало матчів — показники ще калібруються' : `${card.position.label} · відносно гравців ліги`}
-      </Note>
+      <Tilt ref={tiltRef}>
+        <Shape
+          $tier={card.tier}
+          role="img"
+          aria-label={`${TIERS[card.tier].label} ${name}: загальний ${card.overall}, ${card.position.label}. ${card.attributes
+            .map(a => `${a.label} ${a.value}`)
+            .join(', ')}`}
+        >
+          <Inner>
+            <Top>
+              <Side>
+                <div className="ovr">{card.overall}</div>
+                <div className="pos" title={card.position.label}>
+                  {card.position.short}
+                </div>
+                <div className="rule" />
+                {teamColor ? <Bib $color={teamColor} title="Найчастіша команда" /> : <Crest>FL</Crest>}
+                <div className="rule" />
+                <Crest title="Futsal League">FL</Crest>
+              </Side>
+              <Portrait>
+                <Silhouette />
+                <span className="initials">{initials(name)}</span>
+              </Portrait>
+            </Top>
+            <Name title={name}>{display}</Name>
+            <Attrs>
+              <div className="col">{left.map(attr)}</div>
+              <div className="sep" />
+              <div className="col">{right.map(attr)}</div>
+            </Attrs>
+            <Foot>
+              <Ball />
+            </Foot>
+          </Inner>
+          <Foil $tier={card.tier} />
+          <Sparkle />
+          <Glare />
+        </Shape>
+      </Tilt>
+      {card.provisional && <Note $muted>Мало матчів — показники ще калібруються</Note>}
     </Outer>
   );
 };

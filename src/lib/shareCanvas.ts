@@ -13,7 +13,7 @@ const PAD = 64;
 const INNER = W - PAD * 2;
 const PANEL_PAD = 32;
 
-const C = {
+export const C = {
   wall: '#0e100f',
   panel: '#191919',
   line: '#42433d',
@@ -22,8 +22,8 @@ const C = {
   chip: '#0e100f',
   green: 'rgba(10, 228, 72, 0.22)',
 };
-const FAMILY = "'Inter Tight', 'Segoe UI', system-ui, -apple-system, sans-serif";
-const font = (size: number, weight = 400, italic = false) => `${italic ? 'italic ' : ''}${weight} ${size}px ${FAMILY}`;
+export const FAMILY = "'Inter Tight', 'Segoe UI', system-ui, -apple-system, sans-serif";
+export const font = (size: number, weight = 400, italic = false) => `${italic ? 'italic ' : ''}${weight} ${size}px ${FAMILY}`;
 
 export interface ShareData {
   gameDay: GameDay;
@@ -40,7 +40,7 @@ export interface ShareData {
 type Ctx = CanvasRenderingContext2D;
 
 /** Makes sure the web font is ready, otherwise the canvas silently uses a fallback. */
-const loadFonts = async () => {
+export const loadFonts = async () => {
   if (!('fonts' in document)) return;
   try {
     await Promise.all([
@@ -53,7 +53,7 @@ const loadFonts = async () => {
   }
 };
 
-const roundRect = (ctx: Ctx, x: number, y: number, w: number, h: number, r: number) => {
+export const roundRect = (ctx: Ctx, x: number, y: number, w: number, h: number, r: number) => {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -64,7 +64,7 @@ const roundRect = (ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
 };
 
 /** Text that fits maxWidth: first try smaller sizes, then cut with "…". */
-const fitText = (ctx: Ctx, text: string, maxWidth: number, size: number, weight = 400, italic = false, minSize = size) => {
+export const fitText = (ctx: Ctx, text: string, maxWidth: number, size: number, weight = 400, italic = false, minSize = size) => {
   for (let s = size; s >= minSize; s -= 2) {
     ctx.font = font(s, weight, italic);
     if (ctx.measureText(text).width <= maxWidth) return { text, size: s };
