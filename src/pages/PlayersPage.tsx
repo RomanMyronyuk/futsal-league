@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { PlayerLink, TwoLineName } from '@/components/PlayerLink';
@@ -19,7 +19,9 @@ import {
   ButtonGroup,
   TableWrapper,
   PageHeader,
+  Select,
 } from '@/components/UI';
+import { SORT_LABELS, SortOrder, sortByCreated } from '@/lib/sort';
 import styled, { keyframes } from 'styled-components';
 
 // Animation for new players
@@ -92,6 +94,8 @@ export const PlayersPage: React.FC = () => {
   const [newPlayerName, setNewPlayerName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('name');
+  const sortedPlayers = useMemo(() => sortByCreated(players, sortOrder, p => p.name), [players, sortOrder]);
 
   // Add a new player
   const handleAdd = async () => {
@@ -143,11 +147,23 @@ export const PlayersPage: React.FC = () => {
           <Title style={{ margin: 0 }}>Гравці</Title>
           <PlayerCount>{players.length}</PlayerCount>
         </div>
-        {isAdmin && (
-          <Button onClick={() => setShowAdd(!showAdd)}>
-            {showAdd ? 'Скасувати' : '+ Додати гравця'}
-          </Button>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <Select
+            aria-label="Сортування гравців"
+            value={sortOrder}
+            onChange={e => setSortOrder(e.target.value as SortOrder)}
+            style={{ width: 'auto' }}
+          >
+            {(Object.keys(SORT_LABELS) as SortOrder[]).map(o => (
+              <option key={o} value={o}>{SORT_LABELS[o]}</option>
+            ))}
+          </Select>
+          {isAdmin && (
+            <Button onClick={() => setShowAdd(!showAdd)}>
+              {showAdd ? 'Скасувати' : '+ Додати гравця'}
+            </Button>
+          )}
+        </div>
       </PageHeader>
 
       {showAdd && (
@@ -190,7 +206,7 @@ export const PlayersPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {players.map((player, index) => (
+                {sortedPlayers.map((player, index) => (
                   <Tr key={player.id}>
                     <Td>
                       <RowNumber>{index + 1}</RowNumber>

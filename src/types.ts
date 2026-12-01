@@ -9,6 +9,8 @@ export interface Team {
 export interface Player {
   id: string;
   name: string;
+  /** Коли гравця додано (ms). Відсутнє в гравців, доданих до появи поля. */
+  createdAt?: number;
 }
 
 export interface Goal {

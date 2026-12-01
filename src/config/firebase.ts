@@ -14,7 +14,7 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth';
  */
 export const USE_EMULATOR = import.meta.env.VITE_USE_EMULATOR === 'true';
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: 'AIzaSyCfPO-haIfxOPeLZEcuTRwpAxDWWOflOsc',
   authDomain: 'futsal-league-67ce9.firebaseapp.com',
   projectId: USE_EMULATOR ? 'demo-futsal' : 'futsal-league-67ce9',

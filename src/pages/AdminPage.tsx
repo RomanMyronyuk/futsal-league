@@ -28,6 +28,7 @@ import {
 import { Season, UserProfile } from '@/types';
 import { filterBySeason } from '@/lib/seasons';
 import { findIncompleteDays } from '@/lib/lineups';
+import { SORT_LABELS, SortOrder, sortByCreated } from '@/lib/sort';
 
 const Tabs = styled.div`
   display: flex;
@@ -116,16 +117,13 @@ const UsersTab: React.FC = () => {
   const [users, setUsers] = useState<UserProfile[] | null>(null);
   const [adminIds, setAdminIds] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
+  const [sortOrder, setSortOrder] = useState<SortOrder>('name');
 
   useEffect(() => {
     const unsubUsers = onSnapshot(
       collection(db, 'users'),
       snap =>
-        setUsers(
-          (snap.docs.map(d => ({ uid: d.id, ...d.data() })) as UserProfile[]).sort((a, b) =>
-            a.displayName.localeCompare(b.displayName, 'uk')
-          )
-        ),
+        setUsers(snap.docs.map(d => ({ uid: d.id, ...d.data() })) as UserProfile[]),
       err => {
         console.error('Error loading users:', err);
         setUsers([]);
@@ -182,12 +180,25 @@ const UsersTab: React.FC = () => {
 
   if (users === null) return <Hint>Завантаження...</Hint>;
 
+  const sortedUsers = sortByCreated(users, sortOrder, u => u.displayName);
   const linkedTo = new Map(users.filter(u => u.playerId).map(u => [u.playerId!, u]));
   const playerName = (id?: string) => players.find(p => p.id === id)?.name;
 
   return (
     <Card>
-      <Subtitle>Користувачі ({users.length})</Subtitle>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <Subtitle style={{ margin: 0 }}>Користувачі ({users.length})</Subtitle>
+        <Select
+          aria-label="Сортування користувачів"
+          value={sortOrder}
+          onChange={e => setSortOrder(e.target.value as SortOrder)}
+          style={{ width: 'auto' }}
+        >
+          {(Object.keys(SORT_LABELS) as SortOrder[]).map(o => (
+            <option key={o} value={o}>{SORT_LABELS[o]}</option>
+          ))}
+        </Select>
+      </div>
       <Hint>
         Гравці реєструються самі через «Увійти → Реєстрація». Прив'яжіть акаунт до гравця, щоб у нього з'явився
         «Мій профіль». Права адміністратора дозволяють змінювати всі дані; свої права забрати (і себе видалити) не можна.
@@ -208,7 +219,7 @@ const UsersTab: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {users.map(u => {
+              {sortedUsers.map(u => {
                 const isAdmin = adminIds.has(u.uid);
                 const isMe = u.uid === user?.uid;
                 return (
@@ -217,6 +228,7 @@ const UsersTab: React.FC = () => {
                       <strong>{u.displayName}</strong>
                       {isMe && <Muted as="span"> (ви)</Muted>}
                       <Muted>{u.email ?? '—'}</Muted>
+                      {u.createdAt && <Muted>з {new Date(u.createdAt).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' })}</Muted>}
                     </Td>
                     <Td>
                       <Select

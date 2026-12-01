@@ -22,6 +22,8 @@ import { bibColor } from '@/lib/teamColors';
 import { computeElo, EloResult } from '@/lib/elo';
 import { ChemistryIndex, computeChemistry } from '@/lib/chemistry';
 import { AchievementEvent, computeAchievementEvents } from '@/lib/achievements';
+import { backfillCreatedAt } from '@/lib/backfillCreatedAt';
+import { useAuth } from '@/context/AuthContext';
 
 interface AppContextType {
   // Loading state
@@ -251,6 +253,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const isLoading = !(loaded.teams && loaded.players && loaded.gameDays && loaded.seasons);
 
+  // Players added before `createdAt` existed: fill it in once from Firestore's createTime
+  const { isAdmin } = useAuth();
+  const playersMissingCreatedAt = loaded.players ? players.filter(p => !p.createdAt).map(p => p.id).join(',') : '';
+  useEffect(() => {
+    if (!isAdmin || !playersMissingCreatedAt || isOffline()) return;
+    backfillCreatedAt(db, 'players', playersMissingCreatedAt.split(',')).catch(err =>
+      console.error('createdAt backfill failed:', err)
+    );
+  }, [isAdmin, playersMissingCreatedAt]);
+
   // A remembered season that no longer exists falls back to "all time"
   useEffect(() => {
     if (loaded.seasons && selectedSeasonId && !seasons.some(s => s.id === selectedSeasonId)) {
@@ -275,7 +287,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Players
   const addPlayer = (player: Omit<Player, 'id'>) =>
-    write('додавання гравця', () => setDoc(doc(db, 'players', newId()), { name: player.name }));
+    write('додавання гравця', () => setDoc(doc(db, 'players', newId()), { name: player.name, createdAt: Date.now() }));
 
   const updatePlayer = (id: string, player: Partial<Player>) =>
     write('оновлення гравця', () => {
