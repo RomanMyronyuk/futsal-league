@@ -21,6 +21,8 @@ import { computeDayPlayerStats, getAppearances, sortGameDaysChronologically } fr
 import { getPlayerAchievements } from '@/lib/achievements';
 import { getPartners, getRivals, PairView, Record3, winRate } from '@/lib/chemistry';
 import { ELO_START } from '@/lib/elo';
+import { computePlayerCard } from '@/lib/playerCard';
+import { PlayerCard } from '@/components/PlayerCard';
 import { computeLeaderboard } from '@/lib/predictions';
 import { useAllPredictions } from '@/hooks/usePredictions';
 
@@ -48,6 +50,14 @@ const Avatar = styled.div`
   font-style: italic;
   text-transform: uppercase;
   flex-shrink: 0;
+`;
+
+const CardSlot = styled.div`
+  @media (max-width: 600px) {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
 `;
 
 const HeroName = styled.h1`
@@ -238,7 +248,16 @@ export const PlayerProfilePage: React.FC = () => {
     return i >= 0 ? { place: i + 1, of: sorted.length } : null;
   }, [elo, id]);
 
-  const appearances = useMemo(() => getAppearances(gameDays).filter(a => a.playerId === id), [gameDays, id]);
+  const allAppearances = useMemo(() => getAppearances(gameDays), [gameDays]);
+  const appearances = useMemo(() => allAppearances.filter(a => a.playerId === id), [allAppearances, id]);
+  const allStats = getPlayerStats();
+  const card = useMemo(() => computePlayerCard(id, allStats, allAppearances), [id, allStats, allAppearances]);
+  const mainTeamColor = useMemo(() => {
+    const counts = new Map<string, number>();
+    appearances.forEach(a => counts.set(a.teamId, (counts.get(a.teamId) ?? 0) + 1));
+    const [best] = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    return best ? teams.find(t => t.id === best[0])?.color : undefined;
+  }, [appearances, teams]);
   const lastForm = appearances.slice(-10);
 
   // Per game day breakdown (newest first)
@@ -305,7 +324,13 @@ export const PlayerProfilePage: React.FC = () => {
   return (
     <Container>
       <Hero>
-        <Avatar>{initials(player.name)}</Avatar>
+        {card ? (
+          <CardSlot>
+            <PlayerCard name={player.name} card={card} teamColor={mainTeamColor} />
+          </CardSlot>
+        ) : (
+          <Avatar>{initials(player.name)}</Avatar>
+        )}
         <div>
           <HeroName>{player.name}</HeroName>
           <HeroMeta>

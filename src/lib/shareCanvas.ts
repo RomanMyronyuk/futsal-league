@@ -213,8 +213,19 @@ export const renderShareImage = async (d: ShareData): Promise<Blob> => {
   // --- scorers / assisters ------------------------------------------------------------
   const scorers = d.dayStats.filter(s => s.goals > 0).sort((a, b) => b.goals - a.goals || b.assists - a.assists).slice(0, 5);
   const assisters = d.dayStats.filter(s => s.assists > 0).sort((a, b) => b.assists - a.assists).slice(0, 5);
+  // Teams each player scored for today (a mid-day transfer can mean two)
+  const teamColor = (id: string) => d.teams.find(t => t.id === id)?.color ?? C.dust;
+  const scoredFor = new Map<string, string[]>();
+  d.gameDay.matches.forEach(m =>
+    m.goals.forEach(g => {
+      const list = scoredFor.get(g.playerId) ?? [];
+      if (!list.includes(g.teamId)) list.push(g.teamId);
+      scoredFor.set(g.playerId, list);
+    })
+  );
   const LINE = 50;
-  const listPanel = (title: string, rows: { id: string; n: number }[], width: number, x: number): Block =>
+  const DOT = 18;
+  const listPanel = (title: string, rows: { id: string; n: number; colors?: string[] }[], width: number, x: number): Block =>
     panel(40 + rows.length * LINE, (ctx, px, py) => {
       label(ctx, title, px, py);
       const contentW = width - PANEL_PAD * 2;
@@ -226,17 +237,26 @@ export const renderShareImage = async (d: ShareData): Promise<Blob> => {
         ctx.fillStyle = C.cream;
         ctx.fillText(String(r.n), px + contentW, y);
         const numW = ctx.measureText(String(r.n)).width + 24;
-        const nm = fitText(ctx, name(r.id), contentW - numW, 28, 400, false, 22);
+        const colors = r.colors ?? [];
+        colors.forEach((c, ci) => {
+          ctx.beginPath();
+          ctx.arc(px + DOT / 2 + ci * (DOT + 6), y + 16, DOT / 2, 0, Math.PI * 2);
+          ctx.fillStyle = c;
+          ctx.fill();
+        });
+        const dotsW = colors.length ? colors.length * (DOT + 6) + 6 : 0;
+        const nm = fitText(ctx, name(r.id), contentW - numW - dotsW, 28, 400, false, 22);
         ctx.font = font(nm.size, 400);
         ctx.textAlign = 'left';
-        ctx.fillText(nm.text, px, y + (28 - nm.size) / 2);
+        ctx.fillStyle = C.cream;
+        ctx.fillText(nm.text, px + dotsW, y + (28 - nm.size) / 2);
       });
     }, width, x);
 
   if (scorers.length || assisters.length) {
     const both = scorers.length > 0 && assisters.length > 0;
     const colW = both ? (INNER - 24) / 2 : INNER;
-    const left = scorers.length ? listPanel('Бомбардири', scorers.map(s => ({ id: s.playerId, n: s.goals })), colW, PAD) : null;
+    const left = scorers.length ? listPanel('Бомбардири', scorers.map(s => ({ id: s.playerId, n: s.goals, colors: (scoredFor.get(s.playerId) ?? []).map(teamColor) })), colW, PAD) : null;
     const right = assisters.length
       ? listPanel('Асистенти', assisters.map(s => ({ id: s.playerId, n: s.assists })), colW, both ? PAD + colW + 24 : PAD)
       : null;

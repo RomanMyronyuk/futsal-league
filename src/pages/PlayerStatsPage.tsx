@@ -5,6 +5,11 @@ import { SeasonSelector } from '@/components/SeasonSelector';
 import { AwardsCard } from '@/components/AwardsCard';
 import { useSeasonData } from '@/hooks/useSeasonData';
 import { computeAwards } from '@/lib/seasons';
+import { computeDayPlayerStats, sortGameDaysChronologically } from '@/lib/stats';
+import { RatingRaceChart } from '@/components/charts/RatingRaceChart';
+import { ContributionsChart } from '@/components/charts/ContributionsChart';
+import { ResultsBarsChart } from '@/components/charts/ResultsBarsChart';
+import { ImpactScatterChart } from '@/components/charts/ImpactScatterChart';
 import {
   Container,
   Title,
@@ -300,6 +305,25 @@ const CoefficientBadge = styled.span<{ $value: number }>`
 
 type ViewMode = 'rating' | 'goals' | 'results' | 'coefficients';
 
+const CHART_MIN_MATCHES = 3;
+
+const ChartBlock = styled.div`
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  padding-bottom: ${({ theme }) => theme.spacing.lg};
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+
+  &:empty {
+    display: none;
+  }
+`;
+
+const ChartTitle = styled.div`
+  font-size: 13px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.colors.text.secondary};
+  margin-bottom: 10px;
+`;
+
 export const PlayerStatsPage: React.FC = () => {
   const { teams, players } = useApp();
   const { season, gameDays: seasonGameDays, playerStats, elo, careerElo, chemistry } = useSeasonData();
@@ -341,6 +365,26 @@ export const PlayerStatsPage: React.FC = () => {
       .slice(0, 2);
   };
 
+  // Chart data
+  const topRated = Object.values(elo.ratings)
+    .filter(r => !r.provisional && (elo.history[r.playerId]?.length ?? 0) > 1)
+    .filter(r => activePlayerStats.some(st => st.playerId === r.playerId))
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, 5)
+    .map(r => r.playerId);
+  const chartPlayers = activePlayerStats.filter(st => st.totalMatches >= CHART_MIN_MATCHES);
+  const leagueDays = sortGameDaysChronologically(seasonGameDays)
+    .filter(d => d.matches.length > 0)
+    .map(d => {
+      const day = computeDayPlayerStats(d);
+      return {
+        gameDayId: d.id,
+        date: d.date,
+        goals: d.matches.reduce((sum, m) => sum + m.score1 + m.score2, 0),
+        assists: day.reduce((sum, p) => sum + p.assists, 0),
+      };
+    });
+
   // Calculate totals
   const totalGoals = activePlayerStats.reduce((sum, stat) => sum + stat.totalGoals, 0);
   const totalAssists = activePlayerStats.reduce((sum, stat) => sum + stat.totalAssists, 0);
@@ -357,12 +401,6 @@ export const PlayerStatsPage: React.FC = () => {
         <Title style={{ margin: 0 }}>Статистика гравців</Title>
         <SeasonSelector />
       </PageHeader>
-
-      <AwardsCard
-        awards={awards}
-        title={season ? `Нагороди сезону «${season.name}»` : 'Нагороди за весь час'}
-        playerName={playerName}
-      />
 
       {/* Summary stats cards */}
       {activePlayerStats.length > 0 && (
@@ -412,6 +450,35 @@ export const PlayerStatsPage: React.FC = () => {
             <span className="short">Середні</span>
           </ViewTab>
         </ViewTabs>
+
+        {activePlayerStats.length > 0 && (
+          <ChartBlock>
+            {viewMode === 'rating' && topRated.length > 1 && (
+              <>
+                <ChartTitle>Рейтинг топ-{topRated.length} по днях (без новачків на калібруванні)</ChartTitle>
+                <RatingRaceChart elo={elo} playerIds={topRated} playerName={playerName} />
+              </>
+            )}
+            {viewMode === 'goals' && leagueDays.length > 1 && (
+              <>
+                <ChartTitle>Голи та асисти ліги по ігрових днях</ChartTitle>
+                <ContributionsChart days={leagueDays} />
+              </>
+            )}
+            {viewMode === 'results' && (
+              <>
+                <ChartTitle>Перемоги, нічиї, поразки (від {CHART_MIN_MATCHES} матчів)</ChartTitle>
+                <ResultsBarsChart stats={chartPlayers} />
+              </>
+            )}
+            {viewMode === 'coefficients' && chartPlayers.length > 1 && (
+              <>
+                <ChartTitle>Хто забиває і хто приносить очки (від {CHART_MIN_MATCHES} матчів)</ChartTitle>
+                <ImpactScatterChart stats={chartPlayers} />
+              </>
+            )}
+          </ChartBlock>
+        )}
 
         {activePlayerStats.length === 0 ? (
           <EmptyState>
@@ -639,6 +706,12 @@ export const PlayerStatsPage: React.FC = () => {
           </TableWrapper>
         )}
       </Card>
+
+      <AwardsCard
+        awards={awards}
+        title={season ? `Нагороди сезону «${season.name}»` : 'Нагороди за весь час'}
+        playerName={playerName}
+      />
     </Container>
   );
 };

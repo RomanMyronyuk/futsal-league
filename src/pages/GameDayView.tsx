@@ -19,6 +19,7 @@ import {
 } from '@/components/UI';
 import styled, { keyframes } from 'styled-components';
 import { Goal, Match, Player } from '@/types';
+import { TeamBall } from '@/components/TeamBall';
 import { computeDayPlayerStats, getPlayerTeamAtTime, sortMatches, suggestMvp } from '@/lib/stats';
 import { ACHIEVEMENTS } from '@/lib/achievements';
 import { analyzeLineups, isLineupComplete } from '@/lib/lineups';
@@ -56,12 +57,6 @@ const GoalsList = styled.div`
 // Plain inline (not flex): flex would turn ", " into a separate item and break spacing
 const GoalItem = styled.span`
   display: inline;
-
-  &::before {
-    content: '⚽';
-    font-size: 12px;
-    margin-right: 4px;
-  }
 `;
 
 // Form styling
@@ -633,10 +628,10 @@ export const GameDayView: React.FC = () => {
 
   // Group identical scorer+assist pairs: "Петро ×2 (Іван)"
   const groupGoals = (goals: Goal[]) => {
-    const grouped = new Map<string, { playerId: string; assistPlayerId?: string; count: number; minutes: number[] }>();
+    const grouped = new Map<string, { playerId: string; teamId: string; assistPlayerId?: string; count: number; minutes: number[] }>();
     goals.forEach(goal => {
-      const key = `${goal.playerId}|${goal.assistPlayerId || ''}`;
-      const entry = grouped.get(key) ?? { playerId: goal.playerId, assistPlayerId: goal.assistPlayerId, count: 0, minutes: [] };
+      const key = `${goal.playerId}|${goal.teamId}|${goal.assistPlayerId || ''}`;
+      const entry = grouped.get(key) ?? { playerId: goal.playerId, teamId: goal.teamId, assistPlayerId: goal.assistPlayerId, count: 0, minutes: [] };
       entry.count++;
       if (goal.minute) entry.minutes.push(goal.minute);
       grouped.set(key, entry);
@@ -777,7 +772,14 @@ export const GameDayView: React.FC = () => {
                   <GoalsList>
                     {groupGoals(match.goals).map((goalInfo, idx, arr) => (
                       <GoalItem key={idx}>
-                        {getPlayerName(goalInfo.playerId)}
+                        {/* keep the ball with the name when the line wraps */}
+                        <span style={{ whiteSpace: 'nowrap' }}>
+                          <TeamBall
+                            $color={teams.find(t => t.id === goalInfo.teamId)?.color ?? '#8a8a7c'}
+                            title={teams.find(t => t.id === goalInfo.teamId)?.name}
+                          />
+                          {getPlayerName(goalInfo.playerId)}
+                        </span>
                         {goalInfo.count > 1 && ` ×${goalInfo.count}`}
                         {goalInfo.assistPlayerId && (
                           <GoalAssist> (пас: {getPlayerName(goalInfo.assistPlayerId)})</GoalAssist>

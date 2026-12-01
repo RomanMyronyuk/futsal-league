@@ -28,8 +28,8 @@ describe('filterBySeason', () => {
 
 describe('computeAwards', () => {
   const players = ['a', 'b', 'c', 'd'].map(player);
-  // a+b always together and win; c+d lose. 6 matches.
-  const matches = Array.from({ length: 6 }, (_, i) =>
+  // a+b always together and win; c+d lose. 12 matches (past Elo calibration).
+  const matches = Array.from({ length: 12 }, (_, i) =>
     match('A', 2, 'B', 0, i, [goal('a', 'A', 'b'), goal(i % 2 ? 'a' : 'b', 'A')])
   );
   const days = [
@@ -40,8 +40,13 @@ describe('computeAwards', () => {
 
   it('picks the top scorer and assister', () => {
     expect(byId['top-scorer'].winners).toEqual([['a']]);
-    expect(byId['top-scorer'].value).toBe('9 голів');
+    expect(byId['top-scorer'].value).toBe('18 голів');
     expect(byId['top-assister'].winners).toEqual([['b']]);
+  });
+
+  it('names the runner-up, or none when nobody else scored', () => {
+    expect(byId['top-scorer'].runnerUp).toEqual({ ids: ['b'], value: '6' });
+    expect(byId['mvp-king'].runnerUp).toBeUndefined();
   });
 
   it('shares ties', () => {
@@ -53,6 +58,12 @@ describe('computeAwards', () => {
     expect(byId['mvp-king'].winners).toEqual([['a']]);
     expect(byId['duo'].winners).toEqual([['a', 'b']]);
     expect(byId['progress'].winners.flat().sort()).toEqual(['a', 'b']);
+  });
+
+  it('leaves newcomers still calibrating out of progress', () => {
+    const short = days.map(d => ({ ...d, matches: d.matches.slice(0, 3) }));
+    const res = computeAwards(short, computePlayerStats(players, short), computeChemistry(short), computeElo(short));
+    expect(res.find(a => a.id === 'progress')).toBeUndefined();
   });
 
   it('returns nothing for an empty season', () => {
