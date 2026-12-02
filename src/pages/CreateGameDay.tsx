@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
@@ -18,7 +18,7 @@ import {
 import styled, { keyframes } from 'styled-components';
 import { balanceTeams } from '@/lib/balance';
 import { ELO_START } from '@/lib/elo';
-import { leagueWinRate } from '@/lib/stats';
+import { balancerData } from '@/lib/seasons';
 import { findPreviousLineup, MIN_TEAM_PLAYERS } from '@/lib/lineups';
 
 // Animation for player cards
@@ -193,9 +193,17 @@ const FormCard = styled(Card)`
   border: 1px solid ${({ theme }) => theme.colors.border};
 `;
 
+const dayWord = (n: number) => {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return 'ігровий день';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'ігрові дні';
+  return 'ігрових днів';
+};
+
 export const CreateGameDay: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { players, teams, gameDays, addGameDay, updateGameDay, getGameDay, elo, chemistry, getPlayerStats } = useApp();
+  const { players, teams, gameDays, seasons, addGameDay, updateGameDay, getGameDay } = useApp();
   const { isAdmin, isLoading: isAuthLoading } = useAuth();
   const navigate = useNavigate();
 
@@ -231,7 +239,13 @@ export const CreateGameDay: React.FC = () => {
   }, [isEditMode, existingGameDay]);
 
   // --- Auto balancer ---
-  const ratingOf = (playerId: string) => elo.ratings[playerId]?.rating ?? ELO_START;
+  // Ratings and chemistry of the season this day belongs to only (older seasons were not
+  // always recorded correctly). Outside every season the whole history is used.
+  const balance = useMemo(
+    () => balancerData(gameDays, seasons, date, existingGameDay?.id),
+    [gameDays, seasons, date, existingGameDay?.id]
+  );
+  const ratingOf = (playerId: string) => balance.elo.ratings[playerId]?.rating ?? ELO_START;
   const canBalance = !existingGameDay || existingGameDay.matches.length === 0;
   const [present, setPresent] = useState<Set<string>>(new Set());
   const [balanceTeamIds, setBalanceTeamIds] = useState<string[]>([]);
@@ -257,9 +271,9 @@ export const CreateGameDay: React.FC = () => {
       alert('Гравців менше, ніж команд');
       return;
     }
-    const { assignment } = balanceTeams(Array.from(present), balanceTeamIds, ratingOf, chemistry, {
+    const { assignment } = balanceTeams(Array.from(present), balanceTeamIds, ratingOf, balance.chemistry, {
       seed: nextSeed,
-      baselineWinRate: leagueWinRate(getPlayerStats()),
+      baselineWinRate: balance.baselineWinRate,
     });
     setSeed(nextSeed);
     setPlayerAssignments(Object.entries(assignment).map(([playerId, teamId]) => ({ playerId, teamId })));
@@ -460,6 +474,12 @@ export const CreateGameDay: React.FC = () => {
               <BalancerTitle>⚖️ Автоподіл за рейтингом</BalancerTitle>
               <InfoText style={{ margin: 0 }}>
                 Відмітьте, хто прийшов: команди підберуться рівні за силою, а найсильніші дуети розведуться по різних командах.
+              </InfoText>
+              <InfoText style={{ margin: 0 }}>
+                {balance.season
+                  ? `Рейтинг за сезон «${balance.season.name}»: ${balance.dayCount} ${dayWord(balance.dayCount)} до цієї дати.`
+                  : `Дата поза сезонами, тому рейтинг за весь час (${balance.dayCount} ${dayWord(balance.dayCount)}).`}
+                {balance.dayCount < 3 && ' Даних ще мало: рейтинги майже рівні, тож поділ буде близький до випадкового.'}
               </InfoText>
 
               <ChipRow>

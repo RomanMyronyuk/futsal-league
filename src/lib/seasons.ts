@@ -1,7 +1,8 @@
 // Seasons: date-range filtering and end-of-season awards.
 import { GameDay, PlayerStats, Season } from '@/types';
-import { ChemistryIndex, getDuos, winRate } from './chemistry';
-import { EloResult, ELO_START } from './elo';
+import { ChemistryIndex, computeChemistry, getDuos, winRate } from './chemistry';
+import { computeElo, EloResult, ELO_START } from './elo';
+import { getAppearances } from './stats';
 
 /** Game days inside the season (inclusive). No season = all time. */
 export const filterBySeason = (gameDays: GameDay[], season?: Season | null): GameDay[] =>
@@ -121,4 +122,39 @@ export const computeAwards = (
     awards.push({ id: 'progress', icon: '🚀', title: 'Прогрес', winners: progress.map(p => [p]), value: `+${bestGain} рейтингу` });
 
   return awards;
+};
+
+export interface BalancerData {
+  /** Season the new game day falls into (null: outside every season, all history is used) */
+  season: Season | null;
+  /** Game days the numbers are based on */
+  dayCount: number;
+  elo: EloResult;
+  chemistry: ChemistryIndex;
+  /** League win rate over the same days (neutral chemistry level) */
+  baselineWinRate: number;
+}
+
+/**
+ * Ratings for the team balancer: only the season of the day being created, and only days
+ * played up to that date (the day itself is excluded when editing it).
+ */
+export const balancerData = (
+  gameDays: GameDay[],
+  seasons: Season[],
+  date: string,
+  excludeDayId?: string
+): BalancerData => {
+  const season = seasonForDate(seasons, date) ?? null;
+  const days = filterBySeason(gameDays, season).filter(
+    d => d.id !== excludeDayId && d.date <= date && d.matches.length > 0
+  );
+  const apps = getAppearances(days);
+  return {
+    season,
+    dayCount: days.length,
+    elo: computeElo(days),
+    chemistry: computeChemistry(days),
+    baselineWinRate: apps.length ? apps.filter(a => a.result === 'W').length / apps.length : 0.5,
+  };
 };

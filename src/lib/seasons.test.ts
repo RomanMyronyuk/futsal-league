@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeAwards, filterBySeason, seasonForDate } from './seasons';
+import { balancerData, computeAwards, filterBySeason, seasonForDate } from './seasons';
 import { computePlayerStats } from './stats';
 import { computeChemistry } from './chemistry';
 import { computeElo } from './elo';
@@ -68,5 +68,38 @@ describe('computeAwards', () => {
 
   it('returns nothing for an empty season', () => {
     expect(computeAwards([], computePlayerStats(players, []), computeChemistry([]), computeElo([]))).toEqual([]);
+  });
+});
+
+describe('balancerData', () => {
+  const seasons = [
+    { id: 's1', name: '2026', startDate: '2026-01-01', endDate: '2026-11-30' },
+    { id: 's2', name: '2027', startDate: '2026-12-01', endDate: '2027-12-31' },
+  ];
+  const win = (id: string, date: string) =>
+    gameDay(id, date, assign({ a: 'A', b: 'B' }), [match('A', 3, 'B', 0, 1)]);
+  const days = [win('old', '2026-06-01'), win('new1', '2026-12-01'), win('new2', '2026-12-08'), win('later', '2026-12-20')];
+
+  it('uses only the season of the new day, up to its date', () => {
+    const d = balancerData(days, seasons, '2026-12-10');
+    expect(d.season?.name).toBe('2027');
+    expect(d.dayCount).toBe(2);
+    expect(d.elo.ratings.a.matches).toBe(2);
+  });
+
+  it('leaves out the day being edited', () => {
+    expect(balancerData(days, seasons, '2026-12-10', 'new2').dayCount).toBe(1);
+  });
+
+  it('starts from scratch on the first day of a season', () => {
+    const d = balancerData(days, seasons, '2026-12-01', 'new1');
+    expect(d.dayCount).toBe(0);
+    expect(d.elo.ratings.a).toBeUndefined();
+  });
+
+  it('falls back to all history outside every season', () => {
+    const d = balancerData(days, seasons, '2028-01-05');
+    expect(d.season).toBeNull();
+    expect(d.dayCount).toBe(4);
   });
 });
